@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Recursive Pi | Implementation guide</title>
+<style>
+  :root { color-scheme: dark; --bg:#10161f; --panel:#151f2b; --raised:#1a2734; --line:#344555; --ink:#e9f1f7; --muted:#b3c2cf; --mint:#91dfc9; --amber:#f2c592; --blue:#9bb3dd; --mono:"IBM Plex Mono", Consolas, monospace; --sans:"Instrument Sans","Segoe UI",sans-serif; --serif:"Instrument Serif",Georgia,serif; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:1rem/1.65 var(--sans); }
+  a { color:var(--mint); text-underline-offset:.2em; overflow-wrap:anywhere; }
+  :focus-visible { outline:2px solid var(--amber); outline-offset:4px; }
+  .wrap { width:min(1180px, calc(100% - 5rem)); margin:0 auto; }
+  .skip { position:absolute; inset:0 auto auto 1rem; transform:translateY(-150%); z-index:1; padding:.65rem; background:var(--raised); }
+  .skip:focus { transform:none; }
+  .mast { border-bottom:1px solid var(--line); }
+  .mast .wrap { min-height:68px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.25rem 1rem; padding:.65rem 0; }
+  .mast a { text-decoration:none; }
+  .brand { font-weight:700; color:var(--ink); }
+  .lead { padding:clamp(2.8rem,7vw,5rem) 0 2.1rem; }
+  .lead p { font-size:1.13rem; color:var(--muted); max-width:67ch; }
+  h1,h2 { margin:0 0 .85rem; font:400 clamp(2.7rem,6.3vw,5.7rem)/1.03 var(--serif); letter-spacing:-.035em; text-wrap:balance; }
+  h2 { font-size:clamp(2.25rem,4.5vw,3.6rem); }
+  h3 { font-size:1.12rem; margin:.1rem 0 .5rem; }
+  p { margin:0 0 1rem; max-width:76ch; }
+  p:last-child { margin-bottom:0; }
+  code { font:.9em var(--mono); overflow-wrap:anywhere; color:var(--mint); }
+  pre { margin:0; padding:1rem 1.1rem; overflow:auto; font:.82rem/1.7 var(--mono); }
+  pre code { color:var(--ink); font:inherit; overflow-wrap:normal; }
+  .shell { display:grid; grid-template-columns:180px minmax(0,1fr); gap:clamp(1.5rem,5vw,4rem); border-top:1px solid var(--line); }
+  .index { position:sticky; top:1.15rem; align-self:start; padding-top:1rem; font-size:.9rem; }
+  .index a { display:block; margin:.45rem 0; }
+  section { padding:2.4rem 0; border-bottom:1px solid var(--line); scroll-margin-top:1rem; }
+  section:target h2 { color:var(--mint); }
+  .sub { color:var(--muted); }
+  .modules { display:grid; grid-template-columns:1fr 1fr; gap:.7rem; margin:1rem 0; }
+  .module { min-width:0; padding:.86rem .95rem; border:1px solid var(--line); background:var(--panel); border-top:3px solid var(--mint); }
+  .module:last-child { border-top-color:var(--amber); }
+  .module p { color:var(--muted); font-size:.94rem; margin:0; }
+  .sequence { display:grid; grid-template-columns:repeat(3,minmax(0,1fr) auto) minmax(0,1fr); gap:.46rem; margin:1.3rem 0 .5rem; }
+  .sequence .box { padding:.65rem .72rem; background:var(--raised); border:1px solid var(--line); min-width:0; }
+  .box a { display:block; font:.75rem/1.5 var(--mono); }
+  .box b { display:block; font-size:.9rem; line-height:1.38; margin-bottom:.33rem; }
+  .arrow { align-self:center; text-align:center; color:var(--muted); }
+  .arrow::after { content:"→"; }
+  .return { color:var(--mint); font-size:.88rem; padding:.32rem .6rem .65rem; border-bottom:1px dashed var(--line); margin-bottom:1rem; }
+  .mapping { margin:1rem 0 0; }
+  .mapping > div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.65fr); gap:.4rem 1rem; padding:.78rem 0; border-top:1px solid var(--line); }
+  .mapping dt { font-weight:650; }
+  .mapping dd { margin:0; color:var(--muted); font-size:.92rem; }
+  .mapping a { display:block; font:.78rem/1.45 var(--mono); margin-top:.32rem; }
+  figure.snippet { min-width:0; margin:1rem 0; border:1px solid var(--line); background:var(--panel); }
+  .snippet figcaption { padding:.6rem 1.1rem; color:var(--muted); border-bottom:1px solid var(--line); font-size:.87rem; }
+  .comment { color:var(--muted); }
+  .key { color:var(--mint); }
+  .lit { color:var(--amber); }
+  .trail { display:grid; grid-template-columns:1fr auto 1fr; gap:.5rem; margin:1.2rem 0; }
+  .trail > div { padding:.78rem .85rem; border:1px solid var(--line); background:var(--panel); }
+  .trail strong,.trail span { display:block; }
+  .trail small { display:block; color:var(--muted); }
+  .note { padding:.74rem .95rem; border-left:3px solid var(--amber); background:var(--panel); margin-top:1rem; }
+  footer { padding:1.5rem 0 2.5rem; }
+  @media(max-width:925px) { .shell { grid-template-columns:minmax(0,1fr); gap:0; } .index { position:static; display:flex; flex-wrap:wrap; gap:.2rem 1rem; } }
+  @media(max-width:690px) {
+    .wrap { width:calc(100% - 2rem); }
+    .sequence,.trail,.modules,.mapping > div { grid-template-columns:1fr; }
+    .arrow::after { content:"↓"; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the code guide</a>
+<header class="mast"><div class="wrap">
+  <a class="brand" href="RECURSIVE_PI_WALKTHROUGH.html">Recursive Pi</a>
+  <a href="RECURSIVE_PI_WALKTHROUGH.html#loops">Back to the two-loop diagrams</a>
+</div></header>
+<main id="main" class="wrap">
+  <header class="lead">
+    <h1>Where the loops live in code</h1>
+    <p>Follow the repository code around the Pi SDK. The links open local source files, and the line numbers identify the relevant entry points. The examples trace the Gemini RPI1 summary run.</p>
+    <p>An early experiment inspired by Prompt Engineering’s <a href="https://www.youtube.com/watch?v=XaJi7a0UChs">Recursive Harness: Self-Improving Agents Without Training</a>.</p>
+  </header>
+  <div class="shell">
+    <nav class="index" aria-label="Code guide contents">
+      <a href="#boundary">Pi and Recursive Pi</a>
+      <a href="#inner">Inner loop</a>
+      <a href="#outer">Outer loop</a>
+      <a href="#handoff">Bundle handoff</a>
+    </nav>
+    <div>
+      <section id="boundary">
+        <h2>The boundary around Pi</h2>
+        <div class="modules">
+          <article class="module"><h3>Pi SDK</h3><p><code>@earendil-works/pi-coding-agent</code> supplies sessions, model turns, tool dispatch, and tool results in the conversation. <code>createAgentSession</code> and <code>session.prompt</code> are the entry points.</p></article>
+          <article class="module"><h3>Recursive Pi repository code</h3><p>The adapter wires up sandboxed tools. The supervisor creates and grades task runs, sends evidence to reflection, tests candidate bundles, and decides which version gets loaded next.</p></article>
+        </div>
+        <p>The code that makes a session recursive across tasks lives primarily in <code>run-sequence.ts</code>, <code>run-task.ts</code>, and the revision registry. A model-authored change has a narrower surface. It can propose scoped tool, hook, or note changes in the bundle. The supervisor and evaluator are maintained by the operator.</p>
+      </section>
+
+      <section id="inner">
+        <h2>Inner loop · task execution</h2>
+        <p class="sub">The per-task supervisor feeds Pi the initial tool list and uses adapters to return results from the worker. Pi chooses the next tool on each turn.</p>
+        <div class="sequence" aria-label="Task execution crosses four modules">
+          <div class="box"><b>Prepare task</b><a href="src/supervisor/run-task.ts">executeTask · line 93</a></div>
+          <span class="arrow" aria-hidden="true"></span>
+          <div class="box"><b>Prompt Pi and receive calls</b><a href="src/pi/adapter.ts">runPiSession · line 25</a></div>
+          <span class="arrow" aria-hidden="true"></span>
+          <div class="box"><b>Resolve a tool and execute</b><a href="src/supervisor/run-task.ts">executeGenerated · line 165</a></div>
+          <span class="arrow" aria-hidden="true"></span>
+          <div class="box"><b>Run Python on task files</b><a href="worker/index.ts">DockerWorker.runPython · line 68</a></div>
+        </div>
+        <p class="return">↶ The callback returns a structured tool result to the Pi session, which can trigger another model turn.</p>
+        <dl class="mapping">
+          <div><dt>Advertise an existing tool</dt><dd><code>executeTask</code> filters the pinned manifest by <code>active</code> and task family and builds <code>initialTools</code>. The Pi adapter registers each tool with the <code>rp_</code> prefix. <a href="src/supervisor/run-task.ts">run-task.ts · line 124</a><a href="src/pi/adapter.ts">adapter.ts · lines 104, 128</a></dd></div>
+          <div><dt>Admit a new tool for this session</dt><dd><code>createTool</code> checks its declaration, source, tests, and dependencies. Successful admission returns a provisional declaration. The adapter adds it to the active tool list of the running session. <a href="src/supervisor/run-task.ts">run-task.ts · line 137</a><a href="src/pi/adapter.ts">adapter.ts · line 126</a></dd></div>
+          <div><dt>Freeze and grade the submission</dt><dd><code>requestFinish</code> collects only declared deliverables. <code>gradeSnapshot</code> sends the preserved bytes and task ID to an external grading process. The task session receives the submission receipt. <a href="src/supervisor/run-task.ts">run-task.ts · line 174</a><a href="eval/grade.ts">grade.ts · line 8</a></dd></div>
+        </dl>
+        <figure class="snippet">
+          <figcaption>Source excerpt from <a href="src/pi/adapter.ts">adapter.ts · lines 109–111</a></figcaption>
+          <pre><code>pi.registerTool({ name, label: name, description: tool.description, parameters: tool.parameters, defaultActive: !activate,
+  execute: (_id: string, args: any) =&gt; serialize(async () =&gt; result(await invoke('executeGenerated', { digest: tool.digest, args }))) });
+<span class="key">if</span> (activate) pi.setActiveTools([...pi.getActiveTools(), name]);</code></pre>
+        </figure>
+        <p>The registered callback hands the supervisor a digest and arguments. The supervisor resolves the declaration against the pinned bundle or the session’s provisional artifact before executing the Python. The model continues from the returned result inside the same session.</p>
+      </section>
+
+      <section id="outer">
+        <h2>Outer loop · harness revision</h2>
+        <p class="sub"><code>runSequence</code> is the orchestration point. It can launch the inner loop several times while evaluating one proposed change. Those replay sessions run with evolution disabled.</p>
+        <div class="sequence" aria-label="Outer loop from task evidence to committed bundle">
+          <div class="box"><b>Run the task with the pinned bundle</b><a href="src/supervisor/run-sequence.ts">task loop · line 175</a></div>
+          <span class="arrow" aria-hidden="true"></span>
+          <div class="box"><b>Convert evidence into a proposal</b><a href="src/supervisor/run-task.ts">reflect · line 225</a></div>
+          <span class="arrow" aria-hidden="true"></span>
+          <div class="box"><b>Test behavior and replay</b><a href="src/supervisor/run-sequence.ts">evaluate · line 123</a></div>
+          <span class="arrow" aria-hidden="true"></span>
+          <div class="box"><b>Record an active version</b><a href="src/supervisor/revisions/index.ts">commit · line 87</a></div>
+        </div>
+        <p class="return">↶ The next scheduled task pins the active version, or an explicitly supplied frozen bundle in transfer mode.</p>
+        <dl class="mapping">
+          <div><dt><code>RunResult</code> → <code>Proposal</code></dt><dd><code>reflect</code> starts a fresh Pi session with the discovery evidence. Its callback checks family, parent digest, and evidence run ID. It reduces <code>retain_provisional</code> to a <code>put</code> operation carrying the tool declaration and accompanying artifacts. <a href="src/supervisor/run-task.ts">run-task.ts · line 244</a></dd></div>
+          <div><dt><code>Proposal</code> → candidate <code>Bundle</code></dt><dd><code>applyProposal</code> clones the parent and validates artifact digests and scoped manifest operations. This prepares a candidate before any change to the active pointer. <a href="src/supervisor/revisions/index.ts">revisions/index.ts · line 59</a></dd></div>
+          <div><dt>Candidate <code>Bundle</code> → <code>Evaluation</code></dt><dd>Stage B first checks author tests and the runner contract. When a binary tool declares the supported summary interface, trusted fixtures verify the behavior. The supervisor then runs two target pairs and a guard pair, checking quality, cost, budgets, and use of the tool. <a href="eval/scripted.ts">scripted.ts · lines 15, 26</a><a href="src/supervisor/run-sequence.ts">run-sequence.ts · lines 135, 157</a></dd></div>
+          <div><dt><code>Evaluation</code> → version decision</dt><dd><code>decidePromotion</code> checks the measured evidence. The registry stores the bundle by digest and checks that the parent is still active. On acceptance it updates the SQLite pointer and records the receipt in the same transaction. On rejection it retains the active version and records the reasons. <a href="src/supervisor/revisions/policy.ts">policy.ts · line 7</a><a href="src/supervisor/revisions/index.ts">revisions/index.ts · line 87</a></dd></div>
+        </dl>
+        <figure class="snippet">
+          <figcaption>Source excerpt from <a href="src/supervisor/run-sequence.ts">run-sequence.ts · lines 198–201</a></figcaption>
+          <pre><code><span class="key">if</span> (!reflection.proposal) <span class="key">continue</span>;
+<span class="key">const</span> candidate = applyProposal(pinned.bundle, reflection.proposal);
+<span class="key">const</span> assessment = <span class="key">await</span> evaluate(pinned.bundle, candidate, reflection.proposal, task);
+<span class="key">const</span> receipt = registry.commit(reflection.proposal, policy, assessment);</code></pre>
+        </figure>
+        <p class="note">The original Gemini parser reached the author tests and runner contract but had no independent summary oracle. The added check tests status filters, exact signed totals, empty inputs, and malformed bytes. The gate still measures the candidate against its parent before committing.</p>
+      </section>
+
+      <section id="handoff">
+        <h2>The bundle handoff closes the loop</h2>
+        <div class="trail" aria-label="Bundle carried from discovery to a fresh task">
+          <div><strong>Discovery · <code>dev/binary/301/1</code></strong><span>Active version changed to <code>952c4fc9…</code></span><small>Tool declaration <code>d8dbe620…</code> was admitted and promoted.</small></div>
+          <span class="arrow" aria-hidden="true"></span>
+          <div><strong>Fresh follow-up · <code>dev/binary/302/2</code></strong><span>Pinned version <code>952c4fc9…</code></span><small>Successful call logged the same declaration digest <code>d8dbe620…</code>.</small></div>
+        </div>
+        <p>The smoke-test operator runs discovery to obtain <code>learn.finalBundle</code>. It starts a new transfer sequence and passes that bundle as <code>seed</code>. <code>runSequence</code> disables evolution and pins the supplied seed. <code>executeTask</code> reads that manifest into <code>initialTools</code>, and its new Pi session can call the summarizer immediately.</p>
+        <figure class="snippet">
+          <figcaption>Source excerpt from <a href="operator/stage-b-summary-smoke.mjs">stage-b-summary-smoke.mjs · lines 74–75</a></figcaption>
+          <pre><code><span class="key">const</span> baseline = <span class="key">await</span> run(<span class="lit">'frozen-followup'</span>, [followup], {});
+<span class="key">const</span> reuse = <span class="key">await</span> run(<span class="lit">'learned-followup'</span>, [followup], { seed: learn.finalBundle, transfer: true });</code></pre>
+        </figure>
+        <p>The two task receipts identify distinct Pi sessions. The learned receipt identifies the promoted bundle, and the event trace records its generated tool call. Both reports earned a full grade. <a href="evidence/rpi1-guided-run/trace.jsonl">Event trace</a> · <a href="evidence/rpi1-guided-run/learned-followup.json">Learned receipt</a> · <a href="RECURSIVE_PI_WALKTHROUGH.html#result">Measured comparison</a></p>
+      </section>
+    </div>
+  </div>
+</main>
+<footer class="wrap"><a href="RECURSIVE_PI_WALKTHROUGH.html#trace">Return to the interactive run trace</a></footer>
+</body>
+</html>

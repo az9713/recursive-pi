@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Recursive Pi | A first recursive harness experiment</title>
+<style>
+  :root { color-scheme:dark; --bg:#10161f; --panel:#151f2b; --line:#344555; --ink:#e9f1f7; --muted:#b3c2cf; --mint:#91dfc9; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:1rem/1.65 "Instrument Sans","Segoe UI",sans-serif; }
+  main { width:min(890px,calc(100% - 2rem)); margin:auto; padding:clamp(2.5rem,9vw,7rem) 0 3rem; }
+  h1 { margin:.65rem 0 1rem; font:400 clamp(3.4rem,10vw,7rem)/1 "Instrument Serif",Georgia,serif; letter-spacing:-.04em; }
+  p { max-width:65ch; margin:0 0 1rem; color:var(--muted); }
+  a { color:var(--mint); text-underline-offset:.2em; }
+  a:focus-visible { outline:2px solid #f2c592; outline-offset:4px; }
+  .eyeline { color:var(--mint); font-weight:650; }
+  .docs { display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin:2rem 0; }
+  .docs article { background:var(--panel); border:1px solid var(--line); padding:1rem 1.15rem; }
+  h2 { margin:.15rem 0 .45rem; font-size:1.18rem; }
+  .docs p { margin:0; font-size:.94rem; }
+  @media(max-width:570px) { .docs { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyeline">A first recursive harness experiment</p>
+  <h1>Recursive Pi</h1>
+  <p>Can an agent build a tool during one task, earn its promotion through independent tests, and reuse it on the next? This project adds that revision loop around the Pi SDK.</p>
+  <nav class="docs" aria-label="Project pages">
+    <article><h2><a href="RECURSIVE_PI_WALKTHROUGH.html">Live-run walkthrough</a></h2><p>Play the nested loops, inspect the bundle diff, and compare tool calls and cost on the same follow-up.</p></article>
+    <article><h2><a href="RECURSIVE_PI_CODE_GUIDE.html">Implementation guide</a></h2><p>Trace the source files that connect task execution, reflection, evaluation, and promotion.</p></article>
+  </nav>
+  <p>One guided run produced a correct follow-up report at 52.6% lower provider cost. The experiment leaves open whether reuse pays back discovery and promotion over a larger workload.</p>
+  <p>Inspired by Prompt Engineering’s <a href="https://www.youtube.com/watch?v=XaJi7a0UChs">Recursive Harness: Self-Improving Agents Without Training</a>. <a href="https://github.com/az9713/recursive-pi">Source on GitHub</a></p>
+</main>
+</body>
+</html>

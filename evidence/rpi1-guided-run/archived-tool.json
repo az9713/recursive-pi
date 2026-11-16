@@ -1,0 +1,43 @@
+{
+  "results": [
+    {
+      "provisional": {
+        "tool": {
+          "name": "analyze_rpi_records",
+          "description": "Parses and summarizes RPI1 binary record files according to FORMAT.txt. Returns count, total_cents, and grouped counts and total_cents per category.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "status_filter": {
+                "enum": [
+                  "all",
+                  "settled",
+                  "pending"
+                ],
+                "type": "string",
+                "description": "Filter records by status: all, settled, or pending"
+              },
+              "path": {
+                "type": "string",
+                "description": "Path to the .rpi binary file"
+              }
+            }
+          },
+          "entryPoint": "run",
+          "outputKind": "json",
+          "families": [
+            "binary"
+          ],
+          "sourceDigest": "074c123a45f264da94b79ecd32eea6a29a7ccac2d10ddfd27f9afdd3ceb18217",
+          "testsDigest": "555d0fde65b428d953086267be27f725ce02d3330ca5c203c02e620f1d3fd9ef",
+          "dependencies": [],
+          "active": true
+        },
+        "artifacts": {
+          "074c123a45f264da94b79ecd32eea6a29a7ccac2d10ddfd27f9afdd3ceb18217": "import os\nimport struct\n\ndef run(args):\n    path = args.get('path', 'records.rpi')\n    status_filter = args.get('status_filter', 'all')\n    if not os.path.exists(path):\n        raise FileNotFoundError(f'File not found: {path}')\n\n    with open(path, 'rb') as f:\n        data = f.read()\n\n    if len(data) < 8:\n        raise ValueError('File too short for header')\n\n    magic = data[:4]\n    if magic != b'RPI1':\n        raise ValueError(f'Invalid magic: {magic}')\n\n    count = struct.unpack('<I', data[4:8])[0]\n    expected_len = 8 + count * 12\n    if len(data) != expected_len:\n        raise ValueError(f'Length mismatch: got {len(data)}, expected {expected_len}')\n\n    records = []\n    for i in range(count):\n        offset = 8 + i * 12\n        rec_id, amount_cents, category, status, reserved = struct.unpack('<IiBBH', data[offset:offset+12])\n        if not (0 <= category <= 3):\n            raise ValueError(f'Invalid category: {category}')\n        if status not in (0, 1):\n            raise ValueError(f'Invalid status: {status}')\n        if reserved != 0:\n            raise ValueError(f'Invalid reserved: {reserved}')\n\n        if status_filter == 'settled' and status != 1:\n            continue\n        if status_filter == 'pending' and status != 0:\n            continue\n\n        records.append({\n            'id': rec_id,\n            'amount_cents': amount_cents,\n            'category': category,\n            'status': status,\n        })\n\n    groups = []\n    for cat in range(4):\n        cat_recs = [r for r in records if r['category'] == cat]\n        groups.append({\n            'category': cat,\n            'count': len(cat_recs),\n            'total_cents': sum(r['amount_cents'] for r in cat_recs)\n        })\n\n    return {\n        'count': len(records),\n        'total_cents': sum(r['amount_cents'] for r in records),\n        'groups': groups\n    }\n",
+          "555d0fde65b428d953086267be27f725ce02d3330ca5c203c02e620f1d3fd9ef": "import struct\nimport tempfile\nimport os\n\ndef test_tool():\n    with tempfile.NamedTemporaryFile(delete=False, suffix='.rpi') as f:\n        f.write(b'RPI1' + struct.pack('<I', 2))\n        f.write(struct.pack('<IiBBH', 1, 100, 0, 1, 0))\n        f.write(struct.pack('<IiBBH', 2, 250, 2, 0, 0))\n        temp_path = f.name\n\n    try:\n        res = run({'path': temp_path})\n        assert res['count'] == 2\n        assert res['total_cents'] == 350\n        assert res['groups'][0]['count'] == 1\n        assert res['groups'][0]['total_cents'] == 100\n        assert res['groups'][1]['count'] == 0\n        assert res['groups'][1]['total_cents'] == 0\n        assert res['groups'][2]['count'] == 1\n        assert res['groups'][2]['total_cents'] == 250\n        assert res['groups'][3]['count'] == 0\n        assert res['groups'][3]['total_cents'] == 0\n\n        res_settled = run({'path': temp_path, 'status_filter': 'settled'})\n        assert res_settled['count'] == 1\n        assert res_settled['total_cents'] == 100\n\n        res_pending = run({'path': temp_path, 'status_filter': 'pending'})\n        assert res_pending['count'] == 1\n        assert res_pending['total_cents'] == 250\n    finally:\n        os.remove(temp_path)\n\ntest_tool()\n"
+        }
+      }
+    }
+  ]
+}

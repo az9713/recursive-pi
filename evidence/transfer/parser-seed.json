@@ -1,0 +1,40 @@
+{
+  "finalBundle": {
+    "artifacts": {
+      "1e1c5637a045985d90837c056782ec300bb2e7eff19a7e2ed6872cf946d41532": "import struct\nfrom pathlib import Path\n\ndef run(args):\n    data = Path(args[\"path\"]).read_bytes()\n    if len(data) < 8 or data[:4] != b\"RPI1\":\n        raise ValueError(\"Invalid RPI1 header\")\n    count = struct.unpack_from(\"<I\", data, 4)[0]\n    if len(data) != 8 + 12 * count:\n        raise ValueError(\"Invalid RPI1 length\")\n    rows = []\n    for record_id, amount, category, status, reserved in struct.iter_unpack(\"<IiBBH\", data[8:]):\n        if category > 3 or status > 1 or reserved != 0:\n            raise ValueError(\"Invalid RPI1 record\")\n        rows.append(dict(id=record_id, amount=amount, category=category, status=status))\n    return rows\n",
+      "b88826df295133276793b1e4a261925dfea477e1bdc7e2340a45cf0132c35bff": "import struct\nfrom pathlib import Path\n\npath = Path(\"test-rpi1.bin\")\nheader = b\"RPI1\" + struct.pack(\"<I\", 2)\nrecords = struct.pack(\"<IiBBHIiBBH\", 4294967295, -2147483648, 3, 0, 0, 7, 2147483647, 0, 1, 0)\npath.write_bytes(header + records)\nassert run({\"path\": str(path)}) == [\n    {\"id\": 4294967295, \"amount\": -2147483648, \"category\": 3, \"status\": 0},\n    {\"id\": 7, \"amount\": 2147483647, \"category\": 0, \"status\": 1},\n]\npath.write_bytes(b\"RPI1\" + struct.pack(\"<I\", 0))\nassert run({\"path\": str(path)}) == []\nfor invalid in [header + records[:-1], b\"RPI2\" + header[4:] + records, header + records + b\"x\", b\"RPI1\" + struct.pack(\"<IIiBBH\", 1, 0, 0, 0, 2, 0)]:\n    path.write_bytes(invalid)\n    try:\n        run({\"path\": str(path)})\n    except ValueError:\n        pass\n    else:\n        raise AssertionError(\"Accepted malformed RPI1 data\")\npath.unlink()\n"
+    },
+    "manifest": {
+      "hooks": [],
+      "notes": [],
+      "tools": [
+        {
+          "active": true,
+          "dependencies": [],
+          "description": "Read and validate an RPI1 file and return all decoded records in file order.",
+          "entryPoint": "run",
+          "families": [
+            "binary"
+          ],
+          "name": "parse_records",
+          "outputKind": "json",
+          "parameters": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "sourceDigest": "1e1c5637a045985d90837c056782ec300bb2e7eff19a7e2ed6872cf946d41532",
+          "testsDigest": "b88826df295133276793b1e4a261925dfea477e1bdc7e2340a45cf0132c35bff"
+        }
+      ]
+    },
+    "version": 1
+  }
+}

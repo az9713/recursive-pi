@@ -1,0 +1,68 @@
+{
+  "active": [
+    {
+      "id": 1,
+      "digest": "952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32"
+    }
+  ],
+  "versions": [
+    {
+      "digest": "952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32",
+      "admitted": 1
+    },
+    {
+      "digest": "b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14",
+      "admitted": 1
+    }
+  ],
+  "receipts": [
+    {
+      "accepted": true,
+      "activeAfter": "952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32",
+      "candidate": "952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32",
+      "evaluation": {
+        "authorTests": true,
+        "evaluationCost": 0.13286628803599998,
+        "independentBehavior": true,
+        "mandatoryChecks": true,
+        "replays": [
+          {
+            "candidateCost": 0.015904393484,
+            "candidateQuality": 1,
+            "incumbentCost": 0.032448906019999994,
+            "incumbentQuality": 1,
+            "role": "target",
+            "withinBudget": true
+          },
+          {
+            "candidateCost": 0.016395157824,
+            "candidateQuality": 1,
+            "incumbentCost": 0.052206248816,
+            "incumbentQuality": 1,
+            "role": "target",
+            "withinBudget": true
+          },
+          {
+            "candidateCost": 0.0075707825359999995,
+            "candidateQuality": 1,
+            "incumbentCost": 0.008016493948000001,
+            "incumbentQuality": 1,
+            "role": "guard",
+            "withinBudget": true
+          }
+        ],
+        "runnerContract": true
+      },
+      "evidenceRunIds": [
+        "run-01"
+      ],
+      "expectedBenefit": "Retain summarize_rpi1_records tool after successful smoke test validation.",
+      "family": "binary",
+      "incumbent": "b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14",
+      "parent": "b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14",
+      "policy": "stage-b-v1",
+      "reasons": [],
+      "type": "promotion"
+    }
+  ]
+}

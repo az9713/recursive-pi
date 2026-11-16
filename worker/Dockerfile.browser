@@ -1,0 +1,11 @@
+FROM recursive-pi-worker:1 AS browser-tools
+RUN apt-get update && apt-get install -y --no-install-recommends chromium && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir playwright==1.49.1
+
+FROM browser-tools AS browser-grader
+COPY eval/browser_grader.py /opt/recursive-pi/browser_grader.py
+ENV HOME=/tmp XDG_CONFIG_HOME=/tmp/config XDG_CACHE_HOME=/tmp/cache
+USER 1000:1000
+WORKDIR /tmp
+ENTRYPOINT ["python", "-I", "/opt/recursive-pi/browser_grader.py"]
+

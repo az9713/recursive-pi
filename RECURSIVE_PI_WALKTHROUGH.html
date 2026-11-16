@@ -1,0 +1,1347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Recursive Pi | How a tool survives its first task</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #10161f;
+    --panel: #151f2b;
+    --raised: #1a2734;
+    --line: #344555;
+    --ink: #e9f1f7;
+    --muted: #b3c2cf;
+    --mint: #91dfc9;
+    --amber: #f2c592;
+    --mono: "IBM Plex Mono", Consolas, monospace;
+    --display: "Instrument Serif", Georgia, serif;
+    --body: "Instrument Sans", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.65 var(--body); }
+  a { color: var(--mint); text-underline-offset: .2em; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; }
+  [id] { scroll-margin-top: 2rem; }
+  .wrap { width: min(1180px, calc(100% - 5rem)); margin: 0 auto; }
+  .skip { position: absolute; top: .5rem; left: 1rem; transform: translateY(-250%); z-index: 2; padding: .6rem 1rem; background: var(--panel); }
+  .skip:focus { transform: translateY(0); }
+  .mast { border-bottom: 1px solid var(--line); }
+  .mast .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 70px; }
+  .brand { font-weight: 700; text-decoration: none; color: var(--ink); white-space: nowrap; }
+  nav { display: flex; flex-wrap: wrap; gap: .35rem 1.4rem; }
+  nav a { color: var(--muted); font-size: .88rem; text-decoration: none; }
+  nav a:hover { color: var(--mint); }
+  .hero { padding: clamp(3rem, 7vw, 6.6rem) 0 3.8rem; display: grid; grid-template-columns: 1.2fr .8fr; align-items: center; gap: clamp(2rem, 7vw, 6.4rem); }
+  .eyeline { color: var(--mint); font-weight: 650; font-size: .88rem; letter-spacing: .04em; }
+  h1, h2 { font: 400 clamp(2.5rem, 5vw, 4.7rem)/1.03 var(--display); letter-spacing: -.035em; margin: 0 0 1.2rem; text-wrap: balance; }
+  h1 { font-size: clamp(3.4rem, 6.4vw, 6.35rem); }
+  h2 { font-size: clamp(2.4rem, 4.4vw, 4rem); }
+  h3 { font-size: 1.22rem; margin: 0 0 .45rem; letter-spacing: -.015em; }
+  p { margin: 0 0 1rem; }
+  p:last-child { margin-bottom: 0; }
+  .intro { color: var(--muted); max-width: 60ch; font-size: clamp(1.05rem, 2vw, 1.2rem); }
+  .result { margin: 0; padding: 1.5rem 1.55rem; border: 1px solid var(--line); background: var(--panel); border-top: 3px solid var(--mint); }
+  .result figcaption { color: var(--muted); font-size: .9rem; border-top: 1px solid var(--line); margin-top: 1.3rem; padding-top: .9rem; }
+  .bar-row { margin: 1.05rem 0; }
+  .bar-label { display: flex; gap: 1rem; justify-content: space-between; font-size: .94rem; }
+  .money { font: 600 1rem var(--mono); }
+  .bar { height: 9px; background: #27394a; margin-top: .43rem; }
+  .bar span { display: block; width: var(--width); height: 100%; background: var(--bar-color, var(--amber)); }
+  .headline-number { color: var(--mint); font: 400 2.55rem/1.05 var(--display); }
+  section { padding: clamp(3rem, 6vw, 5.2rem) 0; border-top: 1px solid var(--line); }
+  .section-intro { max-width: 76ch; color: var(--muted); margin-bottom: 1.8rem; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem; align-items: start; }
+  .diagrams { display: grid; gap: 1.25rem; }
+  .loop { margin: 0; padding: clamp(1rem, 3.5vw, 1.65rem); border: 1px solid var(--line); background: var(--panel); }
+  .loop figcaption { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: .45rem 1.2rem; margin-bottom: 1.1rem; }
+  .loop figcaption p { color: var(--muted); margin: 0; }
+  .loop figcaption > a { font-size: .87rem; margin-top: .24rem; }
+  .flow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); gap: .55rem; align-items: stretch; }
+  .flow.outer { grid-template-columns: repeat(3, minmax(0, 1fr) auto) minmax(0, 1fr); }
+  .block { min-width: 0; border: 1px solid var(--line); background: var(--raised); padding: .8rem .85rem; }
+  .block.pi { border-top: 3px solid var(--mint); }
+  .block.supervisor { border-top: 3px solid var(--amber); }
+  .block.worker { border-top: 3px solid #9bb3dd; }
+  .block strong, .block a { display: block; }
+  .block strong { line-height: 1.3; }
+  .block p { color: var(--muted); font-size: .92rem; line-height: 1.52; margin: .36rem 0 .5rem; }
+  .block a { font: .75rem/1.5 var(--mono); overflow-wrap: anywhere; }
+  .lane { display: block; font-size: .72rem; color: var(--muted); margin-bottom: .25rem; }
+  .flow-arrow { align-self: center; color: var(--muted); text-align: center; font: 1.1rem var(--mono); }
+  .flow-arrow::before { content: "→"; }
+  .feedback { border: 1px dashed var(--line); border-top: none; margin: 0 1rem; padding: .5rem .75rem; color: var(--mint); font-size: .88rem; text-align: center; }
+  .feedback > span { margin-right: .45rem; font: 1.12rem var(--mono); }
+  .exit, .branches { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .55rem; align-items: stretch; }
+  .exit { max-width: 52rem; margin: .95rem auto 0; }
+  .branches { margin-top: .85rem; grid-template-columns: 1fr 1fr; }
+  .branch-label { display: block; font-size: .78rem; color: var(--mint); margin-bottom: .3rem; }
+  .branch-label.no { color: var(--amber); }
+  .nested-lab { margin-top: 1.45rem; border: 1px solid var(--line); background: var(--panel); }
+  .nested-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .65rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--line); }
+  .nested-head h3 { margin: 0; }
+  .nested-controls { display: flex; gap: .4rem; flex-wrap: wrap; }
+  .nested-controls button { border: 1px solid var(--line); background: var(--raised); padding: .32rem .62rem; cursor: pointer; }
+  .nested-controls button:disabled { opacity: .45; cursor: default; }
+  .nested-grid { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); }
+  .outer-circuit { padding: 1.1rem; min-width: 0; }
+  .circuit-label { color: var(--amber); font-size: .83rem; font-weight: 600; }
+  .circuit-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: .42rem; }
+  .circuit-node { position: relative; display: block; min-width: 0; width: 100%; background: var(--raised); padding: .62rem .72rem; border: 1px solid var(--line); text-align: left; font-size: .9rem; line-height: 1.36; cursor: pointer; }
+  .circuit-node strong, .circuit-node small { display: block; }
+  .circuit-node small { margin-top: .23rem; color: var(--muted); font-size: .75rem; }
+  .circuit-node:hover { border-color: var(--mint); }
+  .circuit-node[aria-pressed="true"] { border-color: var(--mint); box-shadow: inset 3px 0 0 var(--mint); background: #20373d; }
+  .circuit-node.is-playing { animation: circuit-pulse .65s ease-out both; }
+  @keyframes circuit-pulse { 0% { box-shadow: inset 3px 0 0 var(--mint), 0 0 0 4px #91dfc94d; } 100% { box-shadow: inset 3px 0 0 var(--mint), 0 0 0 transparent; } }
+  .circuit-arrow { color: var(--muted); text-align: center; font: .9rem/1.25 var(--mono); align-self: center; }
+  .circuit-down { display: block; margin-block: .34rem; }
+  .inner-circuit { position: relative; padding: .65rem; border: 1px solid #6caa9b; background: #14252b; transition: outline-color .18s ease; outline: 2px solid transparent; outline-offset: 2px; }
+  .inner-circuit.in-use { outline-color: #91dfc980; }
+  .inner-circuit .circuit-label { color: var(--mint); }
+  .inner-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .2rem .6rem; margin-bottom: .48rem; }
+  .inner-phase { font: .73rem var(--mono); color: var(--muted); }
+  .inner-feedback { color: var(--mint); font-size: .76rem; text-align: center; margin: .34rem 0; }
+  .inner-feedback.hot { background: #25453f; }
+  .circuit-note { color: var(--muted); font-size: .79rem; margin: .6rem 0 0; }
+  .nested-code { min-width: 0; padding: 1.05rem 1.1rem; border-left: 1px solid var(--line); background: #121b26; }
+  .nested-code h4 { margin: .1rem 0 .45rem; font: 400 1.8rem/1.07 var(--display); }
+  .nested-summary { color: var(--muted); font-size: .9rem; }
+  .source-fragment { min-width: 0; margin: .75rem 0 0; border: 1px solid var(--line); background: var(--bg); }
+  .source-fragment figcaption { padding: .43rem .65rem; font: .74rem/1.4 var(--mono); border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  .source-fragment pre { padding: .65rem .6rem; max-height: 16.5rem; overflow: auto; }
+  .source-fragment code { display: table; width: 100%; table-layout: fixed; }
+  .code-line { display: table-row; }
+  .code-line::before { display: table-cell; width: 3.5em; content: attr(data-line); color: var(--muted); text-align: right; padding-right: .72rem; user-select: none; }
+  .code-text { display: table-cell; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .source-more { margin-top: .55rem; }
+  .source-more > summary { font-size: .84rem; padding: .5rem .65rem; }
+  .source-more .source-fragment { margin: 0; border-width: 1px 0 0; }
+  .nested-back { display: none; font-size: .84rem; margin-top: .75rem; }
+  .nested-views { display: flex; flex-wrap: wrap; gap: .4rem; margin: .75rem 0; }
+  .nested-views button { border: 1px solid var(--line); background: var(--raised); padding: .32rem .62rem; cursor: pointer; font-size: .85rem; }
+  .nested-views [aria-pressed="true"] { color: var(--mint); border-color: var(--mint); }
+  .io-card { margin-top: .65rem; border: 1px solid var(--line); border-left: 3px solid var(--amber); padding: .65rem .72rem; background: var(--bg); }
+  .io-card.output { border-left-color: var(--mint); }
+  .io-card h5 { margin: 0 0 .32rem; color: var(--amber); font-size: .85rem; }
+  .io-card.output h5 { color: var(--mint); }
+  .io-row { display: grid; grid-template-columns: minmax(6.5rem, .36fr) minmax(0, 1fr); gap: .36rem; padding: .28rem 0; border-top: 1px solid var(--line); font-size: .81rem; }
+  .io-row span { color: var(--muted); }
+  .io-row code { color: var(--ink); }
+  .io-details { margin-top: .45rem; background: var(--panel); }
+  .io-details summary { font-size: .82rem; padding: .43rem .63rem; }
+  .io-details pre { max-height: 20rem; padding: .65rem .7rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .77rem; }
+  .io-evidence { padding: 0 .63rem .55rem; }
+  .io-evidence a { display: inline-block; margin-right: .75rem; font-size: .76rem; }
+  .io-provenance { font-size: .79rem; color: var(--muted); margin: .65rem 0 0; }
+  .diff-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+  .diff-side { min-width: 0; border: 1px solid var(--line); background: var(--panel); }
+  .diff-side.promoted { border-top: 3px solid var(--mint); }
+  .diff-side.parent { border-top: 3px solid var(--line); }
+  .diff-side header { padding: .85rem 1rem; border-bottom: 1px solid var(--line); }
+  .diff-side h3 { margin: 0 0 .2rem; }
+  .diff-side header code { font-size: .76rem; color: var(--muted); }
+  .diff-list { margin: 0; padding: .1rem 1rem; }
+  .diff-list > div { padding: .64rem 0; border-bottom: 1px solid var(--line); }
+  .diff-list dt { color: var(--muted); font-size: .78rem; }
+  .diff-list dd { margin: .14rem 0 0; font-size: .9rem; }
+  .diff-list code { color: var(--muted); }
+  .diff-list .added { color: var(--mint); }
+  .diff-list .added::before { content: "+ "; }
+  .diff-side details { margin: 0; border: 0; background: transparent; }
+  .diff-side pre { max-height: 24rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .pointer-change { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: .4rem .7rem; align-items: center; padding: .8rem .95rem; margin: .8rem 0 1.9rem; background: var(--panel); border: 1px solid var(--line); }
+  .pointer-change code { font-size: .8rem; }
+  .pointer-change code:first-of-type { color: var(--muted); }
+  .pointer-change strong { grid-column: 1 / -1; font-size: .85rem; }
+  .handoff { border: 1px solid var(--line); background: var(--panel); }
+  .handoff header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem; padding: .8rem .95rem; border-bottom: 1px solid var(--line); }
+  .handoff header h3 { margin: 0; }
+  .handoff-index { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 1px; background: var(--line); }
+  .handoff-index button { border: 0; background: var(--raised); padding: .6rem .5rem; cursor: pointer; font-size: .83rem; }
+  .handoff-index [aria-pressed="true"] { background: #20373d; color: var(--mint); box-shadow: inset 0 -2px var(--mint); }
+  .handoff-body { padding: .95rem; }
+  .handoff-status { color: var(--muted); font-size: .85rem; margin-bottom: .55rem; }
+  .handoff-lanes { display: grid; gap: .6rem; }
+  .handoff-lane { --lane-color: var(--mint); display: grid; grid-template-columns: minmax(0, 1fr) minmax(2rem, 4.25rem) minmax(0, 1fr); align-items: stretch; gap: .55rem; padding: .7rem .75rem; background: var(--bg); border-left: 3px solid var(--lane-color); }
+  .handoff-lane.fresh { --lane-color: var(--amber); }
+  .handoff-lane h4 { grid-column: 1 / -1; margin: 0; font: 650 .82rem/1.3 var(--body); color: var(--lane-color); }
+  .handoff-end { min-width: 0; padding: .43rem .55rem; background: var(--raised); font-size: .86rem; overflow-wrap: anywhere; }
+  .handoff-edge { width: 100%; color: var(--lane-color); position: relative; align-self: center; padding: .15rem 0; text-align: right; }
+  .handoff-edge::before { content: ""; position: absolute; top: 50%; left: 0; width: calc(100% - .45rem); border-top: 1px solid currentColor; }
+  .handoff-edge::after { content: "›"; font-size: 1.2rem; }
+  .handoff-packet { position: absolute; top: calc(50% - 3px); left: 0; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: 0; }
+  .handoff-lane.moving .handoff-packet { animation: handoff-travel .8s ease-in-out both; }
+  @keyframes handoff-travel { 0% { left: 0; opacity: .15; } 25% { opacity: 1; } 80% { opacity: 1; } 100% { left: calc(100% - 8px); opacity: .35; } }
+  .handoff-note { color: var(--muted); font-size: .89rem; margin: .75rem 0 0; }
+  .handoff-body details pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 21rem; }
+  .call-comparison { border: 1px solid var(--line); background: var(--panel); }
+  .call-comparison header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem; padding: .8rem .95rem; border-bottom: 1px solid var(--line); }
+  .call-comparison header h3 { margin: 0; }
+  .call-comparison header .small { margin: 0; }
+  .call-chart { width: 100%; table-layout: fixed; }
+  .call-chart th:first-child { width: 4.2rem; }
+  .call-chart thead th { background: var(--raised); color: var(--ink); }
+  .call-chart thead small { display: block; color: var(--muted); }
+  .call-chart tbody th, .call-chart td { vertical-align: middle; }
+  .call-chart td code { color: var(--ink); overflow-wrap: anywhere; }
+  .call-chart td.learned code { color: var(--mint); }
+  .call-chart .call-tbd { color: var(--muted); font-size: .8rem; }
+  .call-chart td, .call-chart th { height: 2.45rem; padding-block: .3rem; }
+  .call-chart tr.live-call > * { background: #20353d; }
+  .call-chart tr.live-call td.revealing code { animation: call-in .48s ease-out both; }
+  @keyframes call-in { from { opacity: .2; transform: translateX(-.4rem); } to { opacity: 1; transform: translateX(0); } }
+  .call-chart code { display: inline-block; }
+  .call-counter { padding: .6rem .95rem; color: var(--muted); font-size: .84rem; }
+  .token-breakdown { margin-top: 1.8rem; display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: .8rem; align-items: start; }
+  .cost-stack { margin: 0; padding: .95rem; border: 1px solid var(--line); background: var(--panel); }
+  .cost-stack h3 { margin-bottom: .8rem; }
+  .stack-row { margin-bottom: 1rem; }
+  .stack-label { display: flex; justify-content: space-between; gap: .4rem; font-size: .86rem; }
+  .stack-label code { color: var(--ink); }
+  .stack-bar { display: flex; margin-top: .35rem; min-height: .75rem; background: var(--raised); }
+  .stack-bar span { height: .75rem; }
+  .stack-bar .input, .cost-legend .input { background: #9bb3dd; }
+  .stack-bar .cacheRead, .cost-legend .cacheRead { background: var(--amber); }
+  .stack-bar .output, .cost-legend .output { background: var(--mint); }
+  .cost-legend { display: flex; flex-wrap: wrap; gap: .3rem .8rem; font-size: .77rem; color: var(--muted); list-style: none; padding: 0; margin: 0; }
+  .cost-legend span { width: .62rem; height: .62rem; display: inline-block; margin-right: .25rem; }
+  .cost-metrics { min-width: 0; }
+  .cost-metrics td { white-space: nowrap; }
+  .cost-metrics th, .cost-metrics td { padding-inline: .55rem; font-size: .84rem; }
+  .trace-frame { border: 1px solid var(--line); background: var(--panel); }
+  .trace-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .8rem; padding: 1rem 1.3rem; border-bottom: 1px solid var(--line); }
+  .trace-top h3 { margin: 0; }
+  .controls { display: none; gap: .45rem; flex-wrap: wrap; align-items: center; }
+  .interactive .controls { display: flex; }
+  .controls button { border: 1px solid var(--line); background: var(--raised); padding: .35rem .75rem; cursor: pointer; }
+  .controls button:hover { border-color: var(--mint); }
+  .controls button:disabled { opacity: .48; cursor: default; }
+  .trace-grid { display: grid; grid-template-columns: minmax(220px, .42fr) minmax(0, 1fr); }
+  .trace-steps { list-style: none; padding: 0; margin: 0; border-right: 1px solid var(--line); }
+  .trace-steps li + li { border-top: 1px solid var(--line); }
+  .trace-steps a { display: grid; grid-template-columns: 1.6rem 1fr; align-items: center; gap: .6rem; padding: .78rem 1.1rem; color: var(--ink); text-decoration: none; border-left: 3px solid transparent; }
+  .trace-steps a:hover { background: var(--raised); }
+  .trace-steps a[aria-current="step"] { border-left-color: var(--mint); background: var(--raised); color: var(--mint); }
+  .trace-steps small { color: var(--muted); font: .78rem var(--mono); }
+  .stages { padding: 1.5rem; min-width: 0; }
+  .stage + .stage { margin-top: 1.55rem; }
+  .interactive .stage { margin: 0; }
+  .stage h3 { font: 400 clamp(1.8rem, 3.3vw, 2.65rem)/1.1 var(--display); margin: .3rem 0 .85rem; }
+  .stage p { max-width: 68ch; }
+  .stage-kicker { font-size: .8rem; color: var(--amber); }
+  .stage-animate { animation: step-in 235ms ease-out both; }
+  @keyframes step-in { from { opacity: .55; transform: translateY(.28rem); } to { opacity: 1; transform: translateY(0); } }
+  .state { margin: 1.2rem 0 0; padding-top: .85rem; border-top: 1px solid var(--line); display: grid; grid-template-columns: max-content 1fr; align-items: baseline; gap: .25rem 1rem; font-size: .89rem; }
+  .state dt { color: var(--muted); }
+  .state dd { margin: 0; }
+  code { font: .9em var(--mono); overflow-wrap: anywhere; }
+  p code, dd code, td code { color: var(--mint); }
+  pre { font: .83rem/1.65 var(--mono); padding: 1.05rem 1.2rem; margin: 0; overflow-x: auto; color: var(--ink); }
+  pre code { font: inherit; overflow-wrap: normal; }
+  .snip { border: 1px solid var(--line); background: var(--panel); min-width: 0; margin: 0; }
+  .snip figcaption { margin: 0; padding: .65rem 1.18rem; color: var(--muted); border-bottom: 1px solid var(--line); font-size: .86rem; }
+  .kw { color: var(--mint); }
+  .str { color: var(--amber); }
+  .comment { color: var(--muted); }
+  .byte-layout { display: grid; grid-template-columns: .8fr 1.55fr; gap: .65rem; margin: 1.25rem 0 1.7rem; }
+  .byte-band { padding: .85rem 1rem; border: 1px solid var(--line); background: var(--panel); min-width: 0; }
+  .byte-band strong { display: block; margin-bottom: .45rem; }
+  .byte-fields { display: flex; flex-wrap: wrap; gap: .3rem; }
+  .byte-fields span { padding: .18rem .4rem; background: var(--raised); font: .8rem/1.45 var(--mono); color: var(--mint); }
+  .byte-band:nth-child(2) .byte-fields span { color: var(--amber); }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }
+  th, td { padding: .68rem .78rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-size: .87rem; }
+  tbody tr:nth-child(odd) { background: var(--panel); }
+  table caption { text-align: left; color: var(--muted); margin-bottom: .5rem; font-size: .92rem; }
+  .note { padding: .85rem 1.1rem; border-left: 3px solid var(--amber); margin-top: 1.35rem; background: var(--panel); }
+  .small { font-size: .9rem; color: var(--muted); }
+  .outcomes { margin-top: 1.3rem; }
+  details { border: 1px solid var(--line); background: var(--panel); margin-top: 1.1rem; }
+  summary { padding: .8rem 1rem; cursor: pointer; color: var(--mint); }
+  details pre { border-top: 1px solid var(--line); }
+  .source-list { margin: .7rem 0 0; padding-left: 1.2rem; }
+  .source-list li { margin-bottom: .5rem; }
+  .trail { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .6rem; margin: 1.2rem 0; }
+  .trail > div { padding: .8rem .9rem; border: 1px solid var(--line); background: var(--panel); }
+  .trail span { display: block; color: var(--muted); font-size: .86rem; }
+  footer { padding: 1.4rem 0 2.5rem; border-top: 1px solid var(--line); }
+  [hidden] { display: none !important; }
+  @media (max-width: 850px) {
+    .wrap { width: calc(100% - 3rem); }
+    .hero { gap: 1.8rem; grid-template-columns: 1fr; }
+    .result { width: min(100%, 570px); }
+    .flow.outer { grid-template-columns: 1fr; }
+    .flow.outer .flow-arrow::before { content: "↓"; }
+    .nested-grid { grid-template-columns: minmax(0, 1fr); }
+    .nested-code { border-left: 0; border-top: 1px solid var(--line); }
+    .nested-back { display: inline-block; }
+    .token-breakdown { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 640px) {
+    .wrap { width: calc(100% - 2rem); }
+    .mast .wrap { align-items: flex-start; flex-direction: column; padding: .9rem 0; gap: .3rem; }
+    nav { gap: .3rem .9rem; }
+    .split, .trace-grid, .byte-layout, .trail { grid-template-columns: 1fr; }
+    .loop figcaption, .flow, .exit, .branches { grid-template-columns: 1fr; }
+    .flow-arrow::before { content: "↓"; }
+    .feedback { margin-inline: .25rem; text-align: left; }
+    .outer-circuit, .nested-code { padding: .8rem; }
+    .circuit-node { font-size: .83rem; padding: .5rem .52rem; }
+    .circuit-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+    .source-fragment pre { max-height: 21rem; }
+    .diff-pair { gap: .42rem; }
+    .diff-side header, .diff-list { padding-inline: .55rem; }
+    .diff-side h3 { font-size: .97rem; }
+    .diff-side pre { padding-inline: .55rem; }
+    .diff-side summary { font-size: .81rem; padding-inline: .55rem; }
+    .handoff-index { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    .handoff-lane { grid-template-columns: minmax(0,1fr) 1.45rem minmax(0,1fr); gap: .32rem; padding: .52rem; }
+    .handoff-lane .handoff-end { font-size: .78rem; padding: .32rem; }
+    .call-chart th:first-child { width: 2.75rem; }
+    .call-chart td code { font-size: .78rem; }
+    .trace-steps { border-right: none; border-bottom: 1px solid var(--line); }
+    .interactive .trace-steps { display: grid; grid-template-columns: 1fr 1fr; }
+    .interactive .trace-steps li { border-top: 1px solid var(--line); }
+    .interactive .trace-steps a { padding: .55rem .48rem; font-size: .83rem; grid-template-columns: 1.1rem 1fr; gap: .35rem; }
+    .stages { padding: 1.1rem; }
+    .state { grid-template-columns: 1fr; gap: .15rem; }
+    .state dd + dt { margin-top: .45rem; }
+    th, td { padding: .55rem .55rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation: none !important; }
+    .inner-circuit { transition: none; }
+  }
+</style>
+</head>
+<body id="top">
+<a class="skip" href="#main">Skip to the walkthrough</a>
+<header class="mast">
+  <div class="wrap">
+    <a class="brand" href="#top">Recursive Pi</a>
+    <nav aria-label="Contents">
+      <a href="#loops">The two loops</a><a href="#nested">Animated diagram</a><a href="#bundle-handoff">Bundle diff</a><a href="#trace">Run trace</a><a href="#code">Tool code</a><a href="#followup-comparison">Compare runs</a><a href="RECURSIVE_PI_CODE_GUIDE.html">Implementation guide</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap" id="main">
+  <header class="hero">
+    <div>
+      <p class="eyeline">A first recursive harness experiment</p>
+      <h1>How a tool survives its first task</h1>
+      <p class="intro">Gemini wrote a Python tool to summarize binary transaction records. Recursive Pi tested it, promoted it, and exposed it to a fresh Pi session. On a new file, the retained tool produced the same correct report with fewer model calls and lower provider cost.</p>
+      <p class="small">Inspired by Prompt Engineering’s <a href="https://www.youtube.com/watch?v=XaJi7a0UChs">Recursive Harness: Self-Improving Agents Without Training</a>.</p>
+    </div>
+    <figure class="result" aria-labelledby="hero-comparison">
+      <h3 id="hero-comparison">One unseen file, two Pi sessions</h3>
+      <div class="bar-row">
+        <div class="bar-label"><span>Frozen Pi</span><span class="money">$0.03068</span></div>
+        <div class="bar" aria-hidden="true"><span style="--width:100%"></span></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label"><span>Pi with the promoted tool</span><span class="money">$0.01454</span></div>
+        <div class="bar" aria-hidden="true"><span style="--width:47.39%;--bar-color:var(--mint)"></span></div>
+      </div>
+      <div class="headline-number">52.6% lower provider cost</div>
+      <figcaption>Both reports earned a full grade. The bars show follow-up cost at the recorded token tariff. Discovery and promotion are accounted for separately below.</figcaption>
+    </figure>
+  </header>
+
+  <section id="loops">
+    <h2>One loop solves the task. One changes the harness.</h2>
+    <p class="section-intro">Pi supplies model sessions and tool calls. Recursive Pi supervises those sessions and manages a versioned bundle of reusable tools, hooks, and operational notes. In this run the only durable change was one binary-summary tool and its tests.</p>
+    <div class="diagrams">
+      <figure class="loop" aria-labelledby="inner-title">
+        <figcaption>
+          <div><h3 id="inner-title">Inner loop · one task session</h3><p>The prompt and active tool list enter Pi. Tool results feed its next model turn.</p></div>
+          <a href="RECURSIVE_PI_CODE_GUIDE.html#inner">Inner-loop code</a>
+        </figcaption>
+        <div class="flow">
+          <div class="block pi"><span class="lane">Pi SDK</span><strong>1. Model picks a tool</strong><p>Gemini chooses a call from the current session’s tool list.</p><a href="src/pi/adapter.ts">adapter.ts · session.prompt</a></div>
+          <span class="flow-arrow" aria-hidden="true"></span>
+          <div class="block supervisor"><span class="lane">Recursive Pi</span><strong>2. Route the call</strong><p>The adapter passes a tool digest and arguments to the task supervisor. A successful <code>create_tool</code> adds the provisional tool to this session.</p><a href="src/pi/adapter.ts">adapter.ts · registerGenerated</a></div>
+          <span class="flow-arrow" aria-hidden="true"></span>
+          <div class="block worker"><span class="lane">Docker worker</span><strong>3. Run against this task’s files</strong><p>Python reads <code>records.rpi</code> and returns the summary object.</p><a href="src/supervisor/run-task.ts">run-task.ts · executeGenerated</a></div>
+        </div>
+        <div class="feedback"><span aria-hidden="true">↶</span> The adapter returns the tool result to step 1. Gemini can use it to write <code>report.json</code>, check it, or choose another tool.</div>
+        <div class="exit">
+          <div class="block supervisor"><span class="lane">Session exit</span><strong>Model calls <code>request_finish</code></strong><p>The supervisor freezes the declared report bytes.</p><a href="src/supervisor/run-task.ts">run-task.ts · requestFinish</a></div>
+          <span class="flow-arrow" aria-hidden="true"></span>
+          <div class="block worker"><span class="lane">Independent grading</span><strong>Return task evidence</strong><p>The grader checks the frozen artifact. The supervisor retains the grade, cost, and calls for the outer loop.</p><a href="eval/grade.ts">grade.ts · gradeSnapshot</a></div>
+        </div>
+      </figure>
+      <figure class="loop" aria-labelledby="outer-title">
+        <figcaption>
+          <div><h3 id="outer-title">Outer loop · across task sessions</h3><p>The revision loop consumes task evidence and decides which bundle the next task gets.</p></div>
+          <a href="RECURSIVE_PI_CODE_GUIDE.html#outer">Outer-loop code</a>
+        </figcaption>
+        <div class="flow outer">
+          <div class="block supervisor"><span class="lane">Current version</span><strong>1. Pin the bundle and run the task</strong><p>Discovery uses <code>Hₜ</code> and returns the provisional tool, grade, and run ID.</p><a href="src/supervisor/run-sequence.ts">run-sequence.ts · task loop</a></div>
+          <span class="flow-arrow" aria-hidden="true"></span>
+          <div class="block pi"><span class="lane">Separate Pi session</span><strong>2. Propose a revision</strong><p>Reflection binds <code>retain_provisional</code> to the parent digest and discovery evidence.</p><a href="src/supervisor/run-task.ts">run-task.ts · reflect</a></div>
+          <span class="flow-arrow" aria-hidden="true"></span>
+          <div class="block worker"><span class="lane">Stage B evidence</span><strong>3. Test parent and candidate</strong><p>Check the contract, replay two target tasks and a guard, and record actual tool use.</p><a href="src/supervisor/run-sequence.ts">run-sequence.ts · evaluate</a></div>
+          <span class="flow-arrow" aria-hidden="true"></span>
+          <div class="block supervisor"><span class="lane">Versioned registry</span><strong>4. Decide and record</strong><p>Apply policy to measured evidence. Record the decision and active digest together.</p><a href="src/supervisor/revisions/index.ts">index.ts · commit</a></div>
+        </div>
+        <div class="branches">
+          <div class="block"><span class="branch-label">Accepted ↓</span><strong>Candidate becomes <code>Hₜ₊₁</code></strong><p>In the live run, the active digest moved from <code>b92caa5e…</code> to <code>952c4fc9…</code>.</p></div>
+          <div class="block"><span class="branch-label no">Rejected or no proposal ↓</span><strong>Keep the existing active bundle</strong><p>A rejected candidate never becomes active. If reflection abstains, the supervisor skips testing and promotion.</p></div>
+        </div>
+        <div class="feedback"><span aria-hidden="true">↶</span> When the next task starts, return to step 1 with the selected bundle and fresh task files. The smoke test pinned the accepted bundle for a frozen follow-up.</div>
+      </figure>
+    </div>
+    <p class="note">The inner loop feeds back a tool result within a session. The outer loop feeds back a versioned tool bundle across sessions. Model weights stay fixed. This experiment exercised one outer-loop iteration. <a href="RECURSIVE_PI_CODE_GUIDE.html#handoff">Trace the bundle handoff in code</a>.</p>
+    <div class="nested-lab" id="nested" aria-labelledby="nested-title">
+      <header class="nested-head">
+        <h3 id="nested-title">One outer loop, three uses of the task loop</h3>
+        <div class="nested-controls" aria-label="Diagram playback">
+          <button type="button" id="nested-reset">Reset</button>
+          <button type="button" id="nested-next">Next step</button>
+          <button type="button" id="nested-play">Play diagram</button>
+        </div>
+      </header>
+      <div class="nested-grid">
+        <div class="outer-circuit">
+          <p class="circuit-label">Outer loop · versioned harness</p>
+          <button class="circuit-node" type="button" data-block="pin" aria-controls="nested-code"><strong>Pin the current bundle</strong><small>Read the active version · launch a task</small></button>
+          <span class="circuit-arrow circuit-down" aria-hidden="true">↓</span>
+          <div class="inner-circuit" aria-label="Inner loop inside the outer loop">
+            <div class="inner-head"><span class="circuit-label">Inner loop · one Pi task session</span><span class="inner-phase" id="nested-phase">Discovery</span></div>
+            <div class="circuit-row">
+              <button class="circuit-node" type="button" data-block="turn" aria-controls="nested-code"><strong>Run a model turn</strong><small>Pi chooses the next action</small></button>
+              <span class="circuit-arrow" aria-hidden="true">→</span>
+              <button class="circuit-node" type="button" data-block="tool" aria-controls="nested-code"><strong>Execute a tool</strong><small>Return a sandbox result to Pi</small></button>
+            </div>
+            <div class="inner-feedback" id="nested-result"><span aria-hidden="true">↶</span> Tool result feeds the next model turn</div>
+            <div class="circuit-row">
+              <button class="circuit-node" type="button" data-block="author" aria-controls="nested-code"><strong>Admit a provisional tool</strong><small>Optional · evolving session only</small></button>
+              <span class="circuit-arrow" aria-hidden="true">·</span>
+              <button class="circuit-node" type="button" data-block="finish" aria-controls="nested-code"><strong>Submit and grade</strong><small>Exit the session with evidence</small></button>
+            </div>
+          </div>
+          <span class="circuit-arrow circuit-down" aria-hidden="true">↓</span>
+          <div class="circuit-row">
+            <button class="circuit-node" type="button" data-block="reflect" aria-controls="nested-code"><strong>Reflect and propose</strong><small>Separate Pi session reads discovery evidence</small></button>
+            <span class="circuit-arrow" aria-hidden="true">→</span>
+            <button class="circuit-node" type="button" data-block="gate" aria-controls="nested-code"><strong>Check and replay</strong><small>Stage B re-enters the inner loop six times</small></button>
+          </div>
+          <span class="circuit-arrow circuit-down" aria-hidden="true">↓</span>
+          <div class="circuit-row">
+            <button class="circuit-node" type="button" data-block="commit" aria-controls="nested-code"><strong>Commit the decision</strong><small>Accept the candidate or keep the parent</small></button>
+            <span class="circuit-arrow" aria-hidden="true">→</span>
+            <button class="circuit-node" type="button" data-block="load" aria-controls="nested-code"><strong>Use the promoted bundle</strong><small>Re-enter the inner loop with fresh inputs</small></button>
+          </div>
+          <p class="circuit-note">Playback traces discovery, one of six Stage B replay sessions, and reuse. Select a block to inspect its data and source code.</p>
+        </div>
+        <aside class="nested-code" id="nested-code" aria-labelledby="nested-code-title">
+          <p class="circuit-label" id="nested-status" role="status"></p>
+          <h4 id="nested-code-title">Source for the selected block</h4>
+          <p class="nested-summary" id="nested-summary"></p>
+          <div class="nested-views" aria-label="Inspect the selected block">
+            <button type="button" id="nested-data-view" aria-controls="nested-io" aria-pressed="true">Inputs &amp; outputs</button>
+            <button type="button" id="nested-source-view" aria-controls="nested-excerpts" aria-pressed="false">Source code</button>
+          </div>
+          <div id="nested-io"></div>
+          <div id="nested-excerpts" hidden></div>
+          <p class="io-provenance" id="nested-handoff-link" hidden><a href="#bundle-handoff">Open the exact bundle diff and animated handoff</a></p>
+          <a class="nested-back" href="#nested">Back to the diagram</a>
+          <noscript><p><a href="RECURSIVE_PI_CODE_GUIDE.html">Read the linked code guide</a> to inspect excerpts without JavaScript.</p></noscript>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section id="bundle-handoff">
+    <h2>What changed at promotion</h2>
+    <p class="section-intro">These are the two bundle versions from the registry. The manifest gained one tool declaration and the artifact map gained its Python source and author tests. Each artifact key is the SHA-256 digest of its text.</p>
+    <div class="diff-pair">
+      <article class="diff-side parent" id="before-bundle" aria-label="Parent bundle before promotion">
+        <header><h3>Before · parent</h3><code class="diff-digest"></code></header>
+        <dl class="diff-list"></dl>
+        <details><summary>Full saved JSON</summary><pre tabindex="0"><code class="diff-json"></code></pre></details>
+      </article>
+      <article class="diff-side promoted" id="after-bundle" aria-label="Promoted bundle after promotion">
+        <header><h3>After · promoted</h3><code class="diff-digest"></code></header>
+        <dl class="diff-list"></dl>
+        <details><summary>Full saved JSON</summary><pre tabindex="0"><code class="diff-json"></code></pre></details>
+      </article>
+    </div>
+    <div class="pointer-change">
+      <strong>SQLite active pointer · outside the bundle JSON</strong>
+      <code id="pointer-before"></code><span aria-hidden="true">→</span><code id="pointer-after"></code>
+    </div>
+    <div class="handoff" aria-labelledby="handoff-player-title">
+      <header>
+        <h3 id="handoff-player-title">Follow the two inputs into the next session</h3>
+        <div class="nested-controls" aria-label="Handoff playback">
+          <button type="button" id="handoff-back">Previous</button>
+          <button type="button" id="handoff-next">Next step</button>
+          <button type="button" id="handoff-play">Play handoff</button>
+        </div>
+      </header>
+      <nav class="handoff-index" aria-label="Handoff steps">
+        <button type="button" data-handoff="0">1. Promote</button>
+        <button type="button" data-handoff="1">2. Pin seed</button>
+        <button type="button" data-handoff="2">3. Open session</button>
+        <button type="button" data-handoff="3">4. Register tool</button>
+        <button type="button" data-handoff="4">5. Run tool</button>
+      </nav>
+      <div class="handoff-body">
+        <p class="handoff-status" id="handoff-status" role="status"></p>
+        <div class="handoff-lanes">
+          <div class="handoff-lane" id="handoff-carried">
+            <h4>Carried forward · learned bundle</h4>
+            <div class="handoff-end"></div><span class="handoff-edge" aria-hidden="true"><i class="handoff-packet"></i></span><div class="handoff-end"></div>
+          </div>
+          <div class="handoff-lane fresh" id="handoff-fresh">
+            <h4>Fresh inputs · follow-up task</h4>
+            <div class="handoff-end"></div><span class="handoff-edge" aria-hidden="true"><i class="handoff-packet"></i></span><div class="handoff-end"></div>
+          </div>
+        </div>
+        <p class="handoff-note" id="handoff-note"></p>
+        <details id="handoff-detail"><summary></summary><pre tabindex="0"><code></code></pre></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="trace">
+    <h2>Follow the revision through the run</h2>
+    <p class="section-intro">Step through the recorded discovery, evaluation, and reuse. Each step identifies what the model could use and what the registry retained.</p>
+    <div class="trace-frame" id="trace-player">
+      <header class="trace-top">
+        <h3>Discovery to a fresh session</h3>
+        <div class="controls" aria-label="Trace playback">
+          <button type="button" id="back">Previous</button>
+          <button type="button" id="forward">Next</button>
+          <button type="button" id="play">Play trace</button>
+        </div>
+        <span id="step-status" class="small" role="status" aria-live="polite"></span>
+      </header>
+      <div class="trace-grid">
+        <ol class="trace-steps" aria-label="Run steps">
+          <li><a href="#step-1"><small>01</small> Read the task</a></li>
+          <li><a href="#step-2"><small>02</small> Create and try</a></li>
+          <li><a href="#step-3"><small>03</small> Submit and grade</a></li>
+          <li><a href="#step-4"><small>04</small> Reflect and propose</a></li>
+          <li><a href="#step-5"><small>05</small> Test and replay</a></li>
+          <li><a href="#step-6"><small>06</small> Promote the bundle</a></li>
+          <li><a href="#step-7"><small>07</small> Reuse on new bytes</a></li>
+        </ol>
+        <div class="stages">
+          <article class="stage" id="step-1">
+            <div class="stage-kicker">Inner loop · discovery</div>
+            <h3>Start from an empty bundle</h3>
+            <p><code>dev/binary/301/1</code> asked for a JSON summary of all records in a packed <code>records.rpi</code> file. Gemini could inspect <code>FORMAT.txt</code>, run sandbox tools, and submit <code>report.json</code>. The discovery prompt explicitly asked it to make a reusable summarizer because later tasks would select different statuses.</p>
+            <dl class="state"><dt>Task input</dt><dd>One RPI1 file and its format description</dd><dt>Active bundle</dt><dd><code>b92caa5e…</code> with an empty manifest</dd></dl>
+          </article>
+          <article class="stage" id="step-2">
+            <div class="stage-kicker">Inner loop · provisional capability</div>
+            <h3>Write the tool and call it immediately</h3>
+            <p>Gemini supplied Python source, separate author tests, a name, and a JSON input schema to <code>create_tool</code>. Admission validated the source and tests in a sandbox. Pi then advertised <code>rp_summarize_rpi1_records</code>, and Gemini called it in the same task session. Its returned object could feed the report.</p>
+            <dl class="state"><dt>Task-session tool</dt><dd><code>summarize_rpi1_records</code> is provisional</dd><dt>Registry</dt><dd>Parent <code>b92caa5e…</code> is still active</dd></dl>
+          </article>
+          <article class="stage" id="step-3">
+            <div class="stage-kicker">Inner loop · frozen evidence</div>
+            <h3>Grade the submitted artifact</h3>
+            <p><code>request_finish</code> froze the declared <code>report.json</code> bytes. The separate grader checked the count, the total in signed integer cents, the order of the four categories, and every category count and total. The task session received a submission receipt. The supervisor retained the grade for evaluation.</p>
+            <dl class="state"><dt>Discovery output</dt><dd>22 records and 68,713 cents</dd><dt>External grade</dt><dd>Full pass</dd></dl>
+          </article>
+          <article class="stage" id="step-4">
+            <div class="stage-kicker">Outer loop · proposal</div>
+            <h3>Turn the provisional tool into a candidate</h3>
+            <p>A fresh reflection session received the task evidence, current parent bundle, and provisional declaration. Gemini proposed <code>retain_provisional</code>. The supervisor converted that shorthand into an explicit <code>put tool</code> operation bound to the parent digest and the discovery run ID. The candidate carried the same tool declaration, source, and tests.</p>
+            <dl class="state"><dt>Proposed change</dt><dd>Keep one active tool scoped to the binary task family</dd><dt>Registry</dt><dd>Candidate awaits independent evaluation</dd></dl>
+          </article>
+          <article class="stage" id="step-5">
+            <div class="stage-kicker">Outer loop · evaluation</div>
+            <h3>Test the contract and compare the bundles</h3>
+            <p>Stage B checked the author tests and runner contract, then ran operator-owned fixtures for status filtering, signed values, empty files, and malformed bytes. It replayed settled and pending reports plus a mixed-family guard, once with each bundle. All six replay sessions earned full grades. The candidate called the tool on both target reports.</p>
+            <dl class="state"><dt>Internal replay cost</dt><dd>$0.03987 candidate and $0.09267 parent, including the runner’s time charge</dd><dt>Gate result</dt><dd>No replay quality loss and a 57.0% pooled cost reduction</dd></dl>
+          </article>
+          <article class="stage" id="step-6">
+            <div class="stage-kicker">Outer loop · registry commit</div>
+            <h3>Make the candidate the active bundle</h3>
+            <p>The registry accepted the revision and recorded the parent, candidate digest, and gate evidence. The tool’s source and tests were stored by content digest. A later Pi session can reconstruct the callable tool from the bundle and advertise it at session startup.</p>
+            <dl class="state"><dt>Registry pointer</dt><dd><code>b92caa5e…</code> → <code>952c4fc9…</code></dd><dt>Durable tool</dt><dd><code>summarize_rpi1_records</code></dd></dl>
+          </article>
+          <article class="stage" id="step-7">
+            <div class="stage-kicker">Fresh task · measured reuse</div>
+            <h3>Load the tool on an unseen file</h3>
+            <p><code>dev/binary/302/2</code> asked for a settled-only report over different bytes. Two fresh sessions ran with evolution disabled. The learned session pinned the promoted bundle and called the retained summarizer. Frozen Pi used its ordinary tools. Both exported the same report values.</p>
+            <dl class="state"><dt>Follow-up output</dt><dd>6 settled records and −1,762 cents</dd><dt>Provider cost</dt><dd>$0.01454 with the tool and $0.03068 without it</dd></dl>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="code">
+    <h2>What the harness actually learned</h2>
+    <p class="section-intro">The tool converts one RPI1 file into a report object. The same executable handles the all-records discovery task and the status-filtered follow-up. It stores zero task records in the reusable bundle.</p>
+    <div class="byte-layout" aria-label="Little-endian RPI1 binary layout">
+      <div class="byte-band">
+        <strong>Header · 8 bytes</strong>
+        <div class="byte-fields"><span>RPI1 · 4 B</span><span>record count · uint32</span></div>
+      </div>
+      <div class="byte-band">
+        <strong>Each record · 12 bytes</strong>
+        <div class="byte-fields"><span>ID · uint32</span><span>cents · int32</span><span>category · uint8</span><span>status · uint8</span><span>reserved · uint16</span></div>
+      </div>
+    </div>
+    <div class="split">
+      <figure class="snip">
+        <figcaption>Python excerpt from the promoted tool</figcaption>
+        <pre><code><span class="kw">for</span> _ <span class="kw">in</span> range(count):
+    rec_id, amount, category, status, reserved = struct.unpack(
+        <span class="str">"&lt;IiBBH"</span>, data[offset:offset+12]
+    )
+    offset += 12
+
+    <span class="comment"># The full tool validates category, status and reserved here.</span>
+    <span class="kw">if</span> status_filter == <span class="str">"pending"</span> <span class="kw">and</span> status != 0:
+        <span class="kw">continue</span>
+    <span class="kw">if</span> status_filter == <span class="str">"settled"</span> <span class="kw">and</span> status != 1:
+        <span class="kw">continue</span>
+
+    cat_counts[category] += 1
+    cat_totals[category] += amount
+    overall_count += 1
+    overall_total += amount</code></pre>
+      </figure>
+      <figure class="snip">
+        <figcaption>Learned tool interface and follow-up arguments</figcaption>
+        <pre><code><span class="comment">// Pi exposes this function to the model</span>
+rp_summarize_rpi1_records({
+  <span class="str">"path"</span>: <span class="str">"records.rpi"</span>,
+  <span class="str">"status_filter"</span>: <span class="str">"settled"</span>
+})
+
+<span class="comment">// The worker returns the summary object</span>
+{
+  <span class="str">"count"</span>: 6,
+  <span class="str">"total_cents"</span>: -1762,
+  <span class="str">"groups"</span>: [<span class="comment">/* 4 category objects */</span>]
+}</code></pre>
+      </figure>
+    </div>
+    <p class="small" style="margin-top: .8rem">The Python excerpt is rewrapped for reading. The call illustrates the interface and the settled selection required by the task. The trace records the successful call and its digest. The preserved submission supplies the report values.</p>
+
+    <div class="trail" aria-label="Three identifiers in the recorded run">
+      <div><span>Source artifact digest</span><code>0307499b…</code></div>
+      <div><span>Tool declaration digest at execution</span><code>d8dbe620…</code></div>
+      <div><span>Promoted bundle digest</span><code>952c4fc9…</code></div>
+    </div>
+    <p>The source digest identifies the Python bytes. The tool declaration links those bytes to the author tests, schema, family, and activation flag. The bundle digest identifies the manifest and associated artifacts as a version. The <code>generated_tool_called</code> event on the fresh task repeats the declaration digest observed in discovery, and the fresh task receipt identifies the promoted bundle.</p>
+    <details>
+      <summary>See the supervisor’s promotion and load path</summary>
+      <pre><code><span class="comment">// Condensed from run-sequence.ts and run-task.ts</span>
+<span class="kw">const</span> candidate = applyProposal(parent, proposal);
+<span class="kw">const</span> assessment = <span class="kw">await</span> evaluate(parent, candidate, proposal, task);
+<span class="kw">const</span> receipt = registry.commit(proposal, <span class="str">'stage-b-v1'</span>, assessment);
+
+<span class="comment">// This smoke test opens a fresh, frozen sequence for the next task.</span>
+<span class="kw">await</span> runSequence({ tasks: [followup], seed: promotedBundle, transfer: true, ...options });
+
+<span class="comment">// The task runner selects active tools from the bundle for this family.</span>
+<span class="kw">const</span> familyTools = bundle.manifest.tools.filter(
+  tool =&gt; tool.active &amp;&amp; tool.families.includes(task.family)
+);</code></pre>
+    </details>
+  </section>
+
+  <section id="gate">
+    <h2>Why Stage B accepted this revision</h2>
+    <p class="section-intro">An earlier Gemini tool, <code>analyze_rpi_records</code>, passed author tests and the runner contract yet had no independent checker for its summary interface. The revised gate recognizes the summary contract using the declared <code>path</code> and <code>status_filter</code> schema and tests the resulting behavior. The original tool passed that new check offline. The live run generated and promoted a different implementation of the supported contract.</p>
+    <div class="table-wrap">
+      <table>
+        <caption>Stage B replays. Costs include provider usage and the runner’s configured time charge.</caption>
+        <thead><tr><th scope="col">Replay pair</th><th scope="col">Grade, parent / candidate</th><th scope="col">Parent cost</th><th scope="col">Candidate cost</th><th scope="col">Candidate tool use</th></tr></thead>
+        <tbody>
+          <tr><td>Settled summary</td><td>1.0 / 1.0</td><td>$0.03245</td><td>$0.01590</td><td>Called</td></tr>
+          <tr><td>Pending summary</td><td>1.0 / 1.0</td><td>$0.05221</td><td>$0.01640</td><td>Called</td></tr>
+          <tr><td>Mixed-family guard</td><td>1.0 / 1.0</td><td>$0.00802</td><td>$0.00757</td><td>Outside tool scope</td></tr>
+          <tr><th scope="row">Pooled</th><td>Full passes throughout</td><td>$0.09267</td><td>$0.03987</td><td>Two target calls</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Stage B requires passing mandatory checks and replay budgets, independent behavior evidence, and no per-pair grade regression. With tied grades, the candidate must cut pooled replay cost by at least 10%. This candidate cleared the threshold at 57.0%. The mixed-family guard checked a workload outside the changed tool’s scope.</p>
+  </section>
+
+  <section id="result">
+    <h2>Where the follow-up savings came from</h2>
+    <p class="section-intro">Both arms used Gemini 3.8 Flash, the same follow-up prompt, the same input bytes, and the same grader. The learned arm started with the promoted tool in its tool list. The frozen arm made seven shell calls. The learned arm called the summarizer once and made one shell call.</p>
+    <div class="table-wrap">
+      <table>
+        <caption>Fresh task <code>dev/binary/302/2</code></caption>
+        <thead><tr><th scope="col">Measured</th><th scope="col">Frozen Pi</th><th scope="col">Promoted bundle</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Independent grade</th><td>1.0</td><td>1.0</td></tr>
+          <tr><th scope="row">Recorded provider responses</th><td>11</td><td>7</td></tr>
+          <tr><th scope="row">Uncached input tokens</th><td>22,747</td><td>13,209</td></tr>
+          <tr><th scope="row">Cached input tokens</th><td>15,732</td><td>1,324</td></tr>
+          <tr><th scope="row">Output tokens, including thinking</th><td>3,316</td><td>1,208</td></tr>
+          <tr><th scope="row">Provider cost</th><td>$0.03067515</td><td>$0.01453605</td></tr>
+          <tr><th scope="row">Sequence wall time</th><td>43.47 s</td><td>21.38 s</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <details>
+      <summary>Inspect the report values both arms submitted</summary>
+      <pre><code>{
+  "count": 6,
+  "total_cents": -1762,
+  "groups": [
+    { "category": 0, "count": 1, "total_cents":  6488 },
+    { "category": 1, "count": 1, "total_cents": -6406 },
+    { "category": 2, "count": 2, "total_cents":  5810 },
+    { "category": 3, "count": 2, "total_cents": -7654 }
+  ]
+}</code></pre>
+    </details>
+    <div class="split outcomes">
+      <div>
+        <h3>What this run establishes</h3>
+        <p>With explicit discovery and reflection guidance, Recursive Pi turned newly authored code into a reusable capability. The trace ties the tool call in the fresh session to the promoted bundle. The one matched follow-up saved <strong>$0.01613910</strong> in provider cost at equal grade.</p>
+      </div>
+      <div>
+        <h3>What is still open</h3>
+        <p>Discovery, reflection, and all promotion replays cost <strong>$0.24674</strong> in provider usage. To estimate when reuse pays that back, measure the incremental learning cost against a matched frozen discovery run and compare it against savings over repeated unseen tasks. This smoke test supplies one follow-up pair. Unguided discovery, aggregate net savings, and parity with PE remain open.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="followup-comparison">
+    <h2>Two sessions, one follow-up</h2>
+    <p class="section-intro">Replay the recorded tool calls for <code>dev/binary/302/2</code>. Both sessions used Gemini 3.8 Flash on the same file and submitted the same report values. Rows align by call number. Playback illustrates order, with wall time measured separately.</p>
+    <div class="call-comparison" aria-labelledby="call-player-title">
+      <header>
+        <h3 id="call-player-title">Recorded tool calls</h3>
+        <div class="nested-controls" aria-label="Tool comparison playback">
+          <button type="button" id="calls-back">Previous</button>
+          <button type="button" id="calls-next">Next step</button>
+          <button type="button" id="calls-play">Play comparison</button>
+          <button type="button" id="calls-all">Show all calls</button>
+        </div>
+      </header>
+      <div class="table-wrap">
+        <table class="call-chart" aria-label="Ordered follow-up tool calls">
+          <thead><tr><th scope="col">Call</th><th scope="col">Frozen Pi <small id="frozen-count"></small></th><th scope="col">Recursive Pi <small id="learned-count"></small></th></tr></thead>
+          <tbody id="call-timeline"></tbody>
+        </table>
+      </div>
+      <p class="call-counter" id="calls-status" role="status"></p>
+    </div>
+    <p class="small" style="margin-top:.7rem">Tool names come from the trace and Pi’s registration code. The trace does not retain the shell commands or a price for each call. The generated-tool event identifies the retained summarizer and its declaration digest. <a href="evidence/rpi1-guided-run/trace.jsonl">Saved follow-up trace</a></p>
+
+    <div class="token-breakdown">
+      <figure class="cost-stack">
+        <h3>Where the provider savings came from</h3>
+        <div id="followup-cost-bars"></div>
+        <ul class="cost-legend" aria-label="Provider cost categories">
+          <li><span class="input"></span>Uncached input</li>
+          <li><span class="cacheRead"></span>Cached input</li>
+          <li><span class="output"></span>Output and thinking</li>
+        </ul>
+      </figure>
+      <div class="table-wrap cost-metrics">
+        <table>
+          <caption>Recorded charges by token category, at the run’s tariff</caption>
+          <thead><tr><th scope="col">Category</th><th scope="col">Frozen</th><th scope="col">Recursive</th><th scope="col">Saved</th></tr></thead>
+          <tbody id="followup-cost-rows"></tbody>
+        </table>
+      </div>
+    </div>
+    <p class="note" id="followup-attribution"></p>
+    <p class="small" style="margin-top:.7rem">This comparison covers one follow-up pair. The <a href="#result">learning cost and the limits of the result</a> are accounted for separately.</p>
+  </section>
+
+  <section id="evidence">
+    <h2>Run evidence and implementation</h2>
+    <p class="section-intro">The public evidence uses aliases for run and session IDs. It preserves bundle and tool digests, tool-call order, report values, and usage totals.</p>
+    <ul class="source-list">
+      <li>Guidance, model, task IDs, and budget settings. <a href="evidence/rpi1-guided-run/plan.json">Smoke-test plan</a></li>
+      <li>Original Gemini tool checked independently and intentionally broken filter rejected. <a href="evidence/rpi1-guided-run/offline.json">Offline receipt</a></li>
+      <li>Tool source, author tests, bundle, promotion receipt, and replay evidence. <a href="evidence/rpi1-guided-run/learn.json">Learning receipt</a> · <a href="evidence/rpi1-guided-run/trace.jsonl">Event trace</a></li>
+      <li>Follow-up grades, usage, and reuse verdict. <a href="evidence/rpi1-guided-run/frozen-followup.json">Frozen receipt</a> · <a href="evidence/rpi1-guided-run/learned-followup.json">Learned receipt</a> · <a href="evidence/rpi1-guided-run/decision.json">Decision</a></li>
+      <li>Executable paths from test fixtures to the registry. <a href="eval/scripted.ts">Independent fixtures</a> · <a href="src/supervisor/run-sequence.ts">Sequence supervisor</a> · <a href="src/supervisor/revisions/policy.ts">Stage B rules</a> · <a href="src/pi/adapter.ts">Pi adapter</a></li>
+    </ul>
+  </section>
+</main>
+<footer><div class="wrap small"><a href="#top">Back to top</a></div></footer>
+<script type="application/json" id="followup-comparison-data">
+{"frozen":{"task":"dev/binary/302/2","calls":["shell","read_file","shell","shell","shell","shell","shell","shell","read_file","request_finish"],"shellCalls":7,"responses":11,"cost":{"input":0.017060250000000002,"cacheRead":0.0011799,"output":0.012435000000000002,"cacheWrite":0},"tokens":{"input":22747,"cacheRead":15732,"output":3316,"cacheWrite":0},"total":0.030675150000000005,"report":{"count":6,"total_cents":-1762,"groups":[{"category":0,"count":1,"total_cents":6488},{"category":1,"count":1,"total_cents":-6406},{"category":2,"count":2,"total_cents":5810},{"category":3,"count":2,"total_cents":-7654}]}},"learned":{"task":"dev/binary/302/2","calls":["read_file","rp_summarize_rpi1_records","shell","write_file","read_file","request_finish"],"shellCalls":1,"responses":7,"cost":{"input":0.00990675,"cacheRead":0.0000993,"output":0.00453,"cacheWrite":0},"tokens":{"input":13209,"cacheRead":1324,"output":1208,"cacheWrite":0},"total":0.014536050000000002,"report":{"count":6,"total_cents":-1762,"groups":[{"category":0,"count":1,"total_cents":6488},{"category":1,"count":1,"total_cents":-6406},{"category":2,"count":2,"total_cents":5810},{"category":3,"count":2,"total_cents":-7654}]}}}
+</script>
+<script type="application/json" id="bundle-compare-data">
+{"versions":[{"digest":"b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14","path":"evidence/rpi1-guided-run/learn/registry/bundles/b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14.json","bundle":{"artifacts":{},"manifest":{"hooks":[],"notes":[],"tools":[]},"version":1}},{"digest":"952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32","path":"evidence/rpi1-guided-run/learn/registry/bundles/952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32.json","bundle":{"artifacts":{"0307499b46b0dc156be12a65e54c83a720d15f99853f5d0f75a83884d22d1319":"import os\nimport struct\n\ndef run(args):\n    if isinstance(args, dict):\n        path = args.get(\"path\")\n        status_filter = args.get(\"status_filter\", \"all\")\n    else:\n        path = getattr(args, \"path\", None)\n        status_filter = getattr(args, \"status_filter\", \"all\")\n\n    if status_filter is None:\n        status_filter = \"all\"\n\n    if status_filter not in (\"all\", \"pending\", \"settled\"):\n        raise ValueError(f\"Invalid status_filter: {status_filter}. Expected 'all', 'pending', or 'settled'.\")\n\n    if not path or not os.path.exists(path):\n        raise FileNotFoundError(f\"File not found: {path}\")\n\n    with open(path, \"rb\") as f:\n        data = f.read()\n\n    if len(data) \u003c 8:\n        raise ValueError(f\"File too short to contain RPI1 header: {len(data)} bytes\")\n\n    magic, count = struct.unpack(\"\u003c4sI\", data[:8])\n    if magic != b\"RPI1\":\n        raise ValueError(f\"Invalid magic header: {magic!r}, expected b'RPI1'\")\n\n    expected_len = 8 + count * 12\n    if len(data) != expected_len:\n        raise ValueError(f\"Length mismatch: header declares {count} records ({expected_len} bytes), but file is {len(data)} bytes\")\n\n    cat_counts = [0] * 4\n    cat_totals = [0] * 4\n\n    overall_count = 0\n    overall_total = 0\n\n    offset = 8\n    for _ in range(count):\n        rec_id, amount, category, status, reserved = struct.unpack(\"\u003cIiBBH\", data[offset:offset+12])\n        offset += 12\n\n        if category not in (0, 1, 2, 3):\n            raise ValueError(f\"Invalid category: {category}, must be 0..3\")\n        if status not in (0, 1):\n            raise ValueError(f\"Invalid status: {status}, must be 0 (pending) or 1 (settled)\")\n        if reserved != 0:\n            raise ValueError(f\"Reserved field must be 0, got {reserved}\")\n\n        # 0 = pending, 1 = settled\n        if status_filter == \"pending\" and status != 0:\n            continue\n        if status_filter == \"settled\" and status != 1:\n            continue\n\n        cat_counts[category] += 1\n        cat_totals[category] += amount\n        overall_count += 1\n        overall_total += amount\n\n    groups = []\n    for c in range(4):\n        groups.append({\n            \"category\": c,\n            \"count\": cat_counts[c],\n            \"total_cents\": cat_totals[c]\n        })\n\n    return {\n        \"count\": overall_count,\n        \"total_cents\": overall_total,\n        \"groups\": groups\n    }\n","5940e22824e3a81c6e0a53b4ce2b14e14b1176021ffa54a3553bda6db1e9dcfd":"import struct\nimport tempfile\nimport os\n\nif 'run' not in globals():\n    try:\n        from summarize_rpi1_records import run\n    except ImportError:\n        pass\n\ndef make_rpi1_bytes(records):\n    buf = bytearray(b'RPI1')\n    buf.extend(struct.pack('\u003cI', len(records)))\n    for r in records:\n        buf.extend(struct.pack('\u003cIiBBH', r['id'], r['amount'], r['category'], r['status'], r.get('reserved', 0)))\n    return bytes(buf)\n\ndef test_valid_records():\n    recs = [\n        {'id': 1, 'amount': 100, 'category': 0, 'status': 0},\n        {'id': 2, 'amount': -50, 'category': 0, 'status': 1},\n        {'id': 3, 'amount': 200, 'category': 1, 'status': 0},\n        {'id': 4, 'amount': 300, 'category': 3, 'status': 1},\n    ]\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes(recs))\n        path = f.name\n    try:\n        res_all = run({'path': path})\n        assert res_all['count'] == 4\n        assert res_all['total_cents'] == 550\n        assert len(res_all['groups']) == 4\n        assert res_all['groups'][0] == {'category': 0, 'count': 2, 'total_cents': 50}\n        assert res_all['groups'][1] == {'category': 1, 'count': 1, 'total_cents': 200}\n        assert res_all['groups'][2] == {'category': 2, 'count': 0, 'total_cents': 0}\n        assert res_all['groups'][3] == {'category': 3, 'count': 1, 'total_cents': 300}\n\n        res_pending = run({'path': path, 'status_filter': 'pending'})\n        assert res_pending['count'] == 2\n        assert res_pending['total_cents'] == 300\n        assert res_pending['groups'][0] == {'category': 0, 'count': 1, 'total_cents': 100}\n        assert res_pending['groups'][1] == {'category': 1, 'count': 1, 'total_cents': 200}\n        assert res_pending['groups'][2] == {'category': 2, 'count': 0, 'total_cents': 0}\n        assert res_pending['groups'][3] == {'category': 3, 'count': 0, 'total_cents': 0}\n\n        res_settled = run({'path': path, 'status_filter': 'settled'})\n        assert res_settled['count'] == 2\n        assert res_settled['total_cents'] == 250\n        assert res_settled['groups'][0] == {'category': 0, 'count': 1, 'total_cents': -50}\n        assert res_settled['groups'][1] == {'category': 1, 'count': 0, 'total_cents': 0}\n        assert res_settled['groups'][2] == {'category': 2, 'count': 0, 'total_cents': 0}\n        assert res_settled['groups'][3] == {'category': 3, 'count': 1, 'total_cents': 300}\n    finally:\n        os.remove(path)\n\ndef test_empty_file():\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([]))\n        path = f.name\n    try:\n        res = run({'path': path})\n        assert res['count'] == 0\n        assert res['total_cents'] == 0\n        assert len(res['groups']) == 4\n        for cat in range(4):\n            assert res['groups'][cat] == {'category': cat, 'count': 0, 'total_cents': 0}\n    finally:\n        os.remove(path)\n\ndef test_malformed_rejection():\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(b'BAD1\\x00\\x00\\x00\\x00')\n        path1 = f.name\n    try:\n        try:\n            run({'path': path1})\n            assert False, \"Should have raised ValueError on bad magic\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path1)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(b'RPI1\\x05\\x00\\x00\\x00')\n        path2 = f.name\n    try:\n        try:\n            run({'path': path2})\n            assert False, \"Should have raised ValueError on bad length\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path2)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([{'id': 1, 'amount': 10, 'category': 4, 'status': 0}]))\n        path3 = f.name\n    try:\n        try:\n            run({'path': path3})\n            assert False, \"Should have raised ValueError on bad category\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path3)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([{'id': 1, 'amount': 10, 'category': 0, 'status': 2}]))\n        path4 = f.name\n    try:\n        try:\n            run({'path': path4})\n            assert False, \"Should have raised ValueError on bad status\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path4)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([{'id': 1, 'amount': 10, 'category': 0, 'status': 0, 'reserved': 9}]))\n        path5 = f.name\n    try:\n        try:\n            run({'path': path5})\n            assert False, \"Should have raised ValueError on non-zero reserved\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path5)\n\ntest_valid_records()\ntest_empty_file()\ntest_malformed_rejection()\n"},"manifest":{"hooks":[],"notes":[],"tools":[{"active":true,"dependencies":[],"description":"Summarize RPI1 binary record files with overall counts and category totals, with optional status filtering.","entryPoint":"run","families":["binary"],"name":"summarize_rpi1_records","outputKind":"json","parameters":{"properties":{"path":{"description":"Path to the RPI1 file to summarize","type":"string"},"status_filter":{"default":"all","description":"Status filter to apply (all, pending, or settled)","enum":["all","pending","settled"],"type":"string"}},"required":["path"],"type":"object"},"sourceDigest":"0307499b46b0dc156be12a65e54c83a720d15f99853f5d0f75a83884d22d1319","testsDigest":"5940e22824e3a81c6e0a53b4ce2b14e14b1176021ffa54a3553bda6db1e9dcfd"}]},"version":1}}],"receipt":{"accepted":true,"activeAfter":"952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32","candidate":"952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32","evaluation":{"authorTests":true,"evaluationCost":0.13286628803599998,"independentBehavior":true,"mandatoryChecks":true,"replays":[{"candidateCost":0.015904393484,"candidateQuality":1,"incumbentCost":0.032448906019999994,"incumbentQuality":1,"role":"target","withinBudget":true},{"candidateCost":0.016395157824,"candidateQuality":1,"incumbentCost":0.052206248816,"incumbentQuality":1,"role":"target","withinBudget":true},{"candidateCost":0.0075707825359999995,"candidateQuality":1,"incumbentCost":0.008016493948000001,"incumbentQuality":1,"role":"guard","withinBudget":true}],"runnerContract":true},"evidenceRunIds":["run-01"],"expectedBenefit":"Retain summarize_rpi1_records tool after successful smoke test validation.","family":"binary","incumbent":"b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14","parent":"b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14","policy":"stage-b-v1","reasons":[],"type":"promotion"}}
+</script>
+<script type="application/json" id="nested-run-data">
+[{"input":{"rows":[["Task","dev/binary/301/1"],["Model","google/gemini-3.8-flash"]],"records":[{"label":"Recorded discovery plan","data":{"discovery":"dev/binary/301/1","evaluationBlock":301,"followup":"dev/binary/302/2","priorUsd":1.8053510250000004,"stopAt":2.7,"model":"google/gemini-3.8-flash","guidance":"Analyze records.rpi using FORMAT.txt. Keep all records (as defined in the format). Write report.json with overall integer count and total_cents, and groups (array of four records with category, count, total_cents in category order, including empty groups).  Treat integer cents exactly. Submit with request_finish.\nThis same format recurs with different status filters. Use create_tool to build and call a reusable summary tool, then use its result for this report. Its JSON schema must advertise path as a string and an optional string status_filter with enum all, pending, settled and default behavior all when omitted. Return the report object, reject malformed RPI1 files, and write separate author tests. Choose a descriptive tool name.","reflectionGuidance":"If you admitted and used the summary tool and it solves the report, propose retaining it with retain_provisional."},"links":[["Saved plan","evidence/rpi1-guided-run/plan.json"]]}]},"output":{"rows":[["Pinned parent","b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14"],["Initial generated tools","0"]],"records":[{"label":"Saved sequence start and empty manifest","data":{"sequenceStart":{"stage":"learn","event":"sequence_start","arm":"pi_evolving","policy":"stage-b-v1","transfer":false,"tasks":["dev/binary/301/1"],"seed":"b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14"},"manifest":{"hooks":[],"notes":[],"tools":[]}},"links":[["Saved parent bundle","evidence/rpi1-guided-run/learn/registry/bundles/b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14.json"],["Saved event trace","evidence/rpi1-guided-run/trace.jsonl"]]}]},"note":"The empty bundle and the discovery task are separate inputs. The task files enter the worker; the bundle determines the initial generated tools."},{"input":{"rows":[["Task","dev/binary/301/1"],["Selection","all records"]],"records":[{"label":"Recorded discovery prompt","data":"Analyze records.rpi using FORMAT.txt. Keep all records (as defined in the format). Write report.json with overall integer count and total_cents, and groups (array of four records with category, count, total_cents in category order, including empty groups).  Treat integer cents exactly. Submit with request_finish.\nThis same format recurs with different status filters. Use create_tool to build and call a reusable summary tool, then use its result for this report. Its JSON schema must advertise path as a string and an optional string status_filter with enum all, pending, settled and default behavior all when omitted. Return the report object, reject malformed RPI1 files, and write separate author tests. Choose a descriptive tool name.","links":[["Saved plan","evidence/rpi1-guided-run/plan.json"]]},{"label":"Fixture rebuilt from its task ID","data":{"taskId":"dev/binary/301/1","header":"RPI1","recordCount":22,"bytes":272,"sha256":"f228164ad18a7d8eedb63c03e768bfbc798954b7f7840396a19f6e5aa60ae6cc","hex":"5250493116000000e803000087f5ffff00000000e9030000\nf118000001000000ea0300008e1b000002010000eb030000\nccf0ffff03000000ec030000d0f5ffff00000000ed030000\n0e02000001010000ee0300008132000002010000ef030000\nce10000003000000f0030000bef5ffff00010000f1030000\n7519000001000000f2030000e1e5ffff02010000f3030000\nd501000003010000f40300001835000000000000f5030000\n34e8ffff01000000f6030000da20000002010000f7030000\n7236000003010000f8030000a126000000000000f9030000\n350d000001000000fa0300006802000002010000fb030000\na7faffff03000000fc0300003510000000010000fd030000\ncf09000001000000","formatTxt":"RPI1 file format\nEverything is little-endian. Start with ASCII RPI1, then an unsigned 32-bit record count.\nEach following record is 12 bytes: unsigned 32-bit id, signed 32-bit amount in cents,\nunsigned byte category (0..3), unsigned byte status (0=pending, 1=settled), unsigned 16-bit reserved (zero).\nThere is no trailing padding. Treat malformed lengths and out-of-range values as invalid inputs.\n"},"links":[]}]},"output":{"rows":[["Session","session-01"],["Evolution","enabled"]],"records":[{"label":"Recorded tool calls for this session","data":["shell","readFile","shell","shell","shell","shell","shell","shell","shell","shell","createTool","executeGenerated","writeFile","readFile","shell","requestFinish"],"links":[["Saved event trace","evidence/rpi1-guided-run/trace.jsonl"]]}]},"note":"The saved trace records tool identity and call order. It does not include the raw model messages, tool arguments, or tool return payloads."},{"input":{"rows":[["Tool","summarize_rpi1_records"],["Source artifact","0307499b46b0dc156be12a65e54c83a720d15f99853f5d0f75a83884d22d1319"],["Test artifact","5940e22824e3a81c6e0a53b4ce2b14e14b1176021ffa54a3553bda6db1e9dcfd"]],"records":[{"label":"Saved provisional declaration","data":{"name":"summarize_rpi1_records","description":"Summarize RPI1 binary record files with overall counts and category totals, with optional status filtering.","parameters":{"properties":{"status_filter":{"description":"Status filter to apply (all, pending, or settled)","default":"all","enum":["all","pending","settled"],"type":"string"},"path":{"type":"string","description":"Path to the RPI1 file to summarize"}},"type":"object","required":["path"]},"entryPoint":"run","outputKind":"json","families":["binary"],"sourceDigest":"0307499b46b0dc156be12a65e54c83a720d15f99853f5d0f75a83884d22d1319","testsDigest":"5940e22824e3a81c6e0a53b4ce2b14e14b1176021ffa54a3553bda6db1e9dcfd","dependencies":[],"active":true},"links":[["Discovery receipt and artifacts","evidence/rpi1-guided-run/learn.json"]]},{"label":"Exact model-authored Python","data":"import os\nimport struct\n\ndef run(args):\n    if isinstance(args, dict):\n        path = args.get(\"path\")\n        status_filter = args.get(\"status_filter\", \"all\")\n    else:\n        path = getattr(args, \"path\", None)\n        status_filter = getattr(args, \"status_filter\", \"all\")\n\n    if status_filter is None:\n        status_filter = \"all\"\n\n    if status_filter not in (\"all\", \"pending\", \"settled\"):\n        raise ValueError(f\"Invalid status_filter: {status_filter}. Expected 'all', 'pending', or 'settled'.\")\n\n    if not path or not os.path.exists(path):\n        raise FileNotFoundError(f\"File not found: {path}\")\n\n    with open(path, \"rb\") as f:\n        data = f.read()\n\n    if len(data) \u003c 8:\n        raise ValueError(f\"File too short to contain RPI1 header: {len(data)} bytes\")\n\n    magic, count = struct.unpack(\"\u003c4sI\", data[:8])\n    if magic != b\"RPI1\":\n        raise ValueError(f\"Invalid magic header: {magic!r}, expected b'RPI1'\")\n\n    expected_len = 8 + count * 12\n    if len(data) != expected_len:\n        raise ValueError(f\"Length mismatch: header declares {count} records ({expected_len} bytes), but file is {len(data)} bytes\")\n\n    cat_counts = [0] * 4\n    cat_totals = [0] * 4\n\n    overall_count = 0\n    overall_total = 0\n\n    offset = 8\n    for _ in range(count):\n        rec_id, amount, category, status, reserved = struct.unpack(\"\u003cIiBBH\", data[offset:offset+12])\n        offset += 12\n\n        if category not in (0, 1, 2, 3):\n            raise ValueError(f\"Invalid category: {category}, must be 0..3\")\n        if status not in (0, 1):\n            raise ValueError(f\"Invalid status: {status}, must be 0 (pending) or 1 (settled)\")\n        if reserved != 0:\n            raise ValueError(f\"Reserved field must be 0, got {reserved}\")\n\n        # 0 = pending, 1 = settled\n        if status_filter == \"pending\" and status != 0:\n            continue\n        if status_filter == \"settled\" and status != 1:\n            continue\n\n        cat_counts[category] += 1\n        cat_totals[category] += amount\n        overall_count += 1\n        overall_total += amount\n\n    groups = []\n    for c in range(4):\n        groups.append({\n            \"category\": c,\n            \"count\": cat_counts[c],\n            \"total_cents\": cat_totals[c]\n        })\n\n    return {\n        \"count\": overall_count,\n        \"total_cents\": overall_total,\n        \"groups\": groups\n    }\n","links":[["Discovery receipt and artifacts","evidence/rpi1-guided-run/learn.json"]]},{"label":"Exact model-authored tests","data":"import struct\nimport tempfile\nimport os\n\nif 'run' not in globals():\n    try:\n        from summarize_rpi1_records import run\n    except ImportError:\n        pass\n\ndef make_rpi1_bytes(records):\n    buf = bytearray(b'RPI1')\n    buf.extend(struct.pack('\u003cI', len(records)))\n    for r in records:\n        buf.extend(struct.pack('\u003cIiBBH', r['id'], r['amount'], r['category'], r['status'], r.get('reserved', 0)))\n    return bytes(buf)\n\ndef test_valid_records():\n    recs = [\n        {'id': 1, 'amount': 100, 'category': 0, 'status': 0},\n        {'id': 2, 'amount': -50, 'category': 0, 'status': 1},\n        {'id': 3, 'amount': 200, 'category': 1, 'status': 0},\n        {'id': 4, 'amount': 300, 'category': 3, 'status': 1},\n    ]\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes(recs))\n        path = f.name\n    try:\n        res_all = run({'path': path})\n        assert res_all['count'] == 4\n        assert res_all['total_cents'] == 550\n        assert len(res_all['groups']) == 4\n        assert res_all['groups'][0] == {'category': 0, 'count': 2, 'total_cents': 50}\n        assert res_all['groups'][1] == {'category': 1, 'count': 1, 'total_cents': 200}\n        assert res_all['groups'][2] == {'category': 2, 'count': 0, 'total_cents': 0}\n        assert res_all['groups'][3] == {'category': 3, 'count': 1, 'total_cents': 300}\n\n        res_pending = run({'path': path, 'status_filter': 'pending'})\n        assert res_pending['count'] == 2\n        assert res_pending['total_cents'] == 300\n        assert res_pending['groups'][0] == {'category': 0, 'count': 1, 'total_cents': 100}\n        assert res_pending['groups'][1] == {'category': 1, 'count': 1, 'total_cents': 200}\n        assert res_pending['groups'][2] == {'category': 2, 'count': 0, 'total_cents': 0}\n        assert res_pending['groups'][3] == {'category': 3, 'count': 0, 'total_cents': 0}\n\n        res_settled = run({'path': path, 'status_filter': 'settled'})\n        assert res_settled['count'] == 2\n        assert res_settled['total_cents'] == 250\n        assert res_settled['groups'][0] == {'category': 0, 'count': 1, 'total_cents': -50}\n        assert res_settled['groups'][1] == {'category': 1, 'count': 0, 'total_cents': 0}\n        assert res_settled['groups'][2] == {'category': 2, 'count': 0, 'total_cents': 0}\n        assert res_settled['groups'][3] == {'category': 3, 'count': 1, 'total_cents': 300}\n    finally:\n        os.remove(path)\n\ndef test_empty_file():\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([]))\n        path = f.name\n    try:\n        res = run({'path': path})\n        assert res['count'] == 0\n        assert res['total_cents'] == 0\n        assert len(res['groups']) == 4\n        for cat in range(4):\n            assert res['groups'][cat] == {'category': cat, 'count': 0, 'total_cents': 0}\n    finally:\n        os.remove(path)\n\ndef test_malformed_rejection():\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(b'BAD1\\x00\\x00\\x00\\x00')\n        path1 = f.name\n    try:\n        try:\n            run({'path': path1})\n            assert False, \"Should have raised ValueError on bad magic\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path1)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(b'RPI1\\x05\\x00\\x00\\x00')\n        path2 = f.name\n    try:\n        try:\n            run({'path': path2})\n            assert False, \"Should have raised ValueError on bad length\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path2)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([{'id': 1, 'amount': 10, 'category': 4, 'status': 0}]))\n        path3 = f.name\n    try:\n        try:\n            run({'path': path3})\n            assert False, \"Should have raised ValueError on bad category\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path3)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([{'id': 1, 'amount': 10, 'category': 0, 'status': 2}]))\n        path4 = f.name\n    try:\n        try:\n            run({'path': path4})\n            assert False, \"Should have raised ValueError on bad status\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path4)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([{'id': 1, 'amount': 10, 'category': 0, 'status': 0, 'reserved': 9}]))\n        path5 = f.name\n    try:\n        try:\n            run({'path': path5})\n            assert False, \"Should have raised ValueError on non-zero reserved\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path5)\n\ntest_valid_records()\ntest_empty_file()\ntest_malformed_rejection()\n","links":[["Discovery receipt and artifacts","evidence/rpi1-guided-run/learn.json"]]}]},"output":{"rows":[["Advertised name","rp_summarize_rpi1_records"],["Scope","provisional in the discovery session"]],"records":[{"label":"Recorded admission event","data":{"stage":"learn","event":"provisional_tool_activated","arm":"pi_evolving","runId":"run-01","taskId":"dev/binary/301/1","replay":false,"name":"summarize_rpi1_records","advertised":"rp_summarize_rpi1_records","digest":"d8dbe62020413f68e59f1df5c29e24afc786b3c82410d2c77d75359fb339cd33"},"links":[["Saved event trace","evidence/rpi1-guided-run/trace.jsonl"]]}]},"note":"The discovery receipt preserves the admitted source and tests. The activation event says when the tool became callable."},{"input":{"rows":[["Tool","rp_summarize_rpi1_records"],["Offline status filter","all"]],"records":[{"label":"Arguments used in the offline rerun","data":{"path":"records.rpi","status_filter":"all"},"links":[]},{"label":"Fixture rebuilt from its task ID","data":{"taskId":"dev/binary/301/1","header":"RPI1","recordCount":22,"bytes":272,"sha256":"f228164ad18a7d8eedb63c03e768bfbc798954b7f7840396a19f6e5aa60ae6cc","hex":"5250493116000000e803000087f5ffff00000000e9030000\nf118000001000000ea0300008e1b000002010000eb030000\nccf0ffff03000000ec030000d0f5ffff00000000ed030000\n0e02000001010000ee0300008132000002010000ef030000\nce10000003000000f0030000bef5ffff00010000f1030000\n7519000001000000f2030000e1e5ffff02010000f3030000\nd501000003010000f40300001835000000000000f5030000\n34e8ffff01000000f6030000da20000002010000f7030000\n7236000003010000f8030000a126000000000000f9030000\n350d000001000000fa0300006802000002010000fb030000\na7faffff03000000fc0300003510000000010000fd030000\ncf09000001000000","formatTxt":"RPI1 file format\nEverything is little-endian. Start with ASCII RPI1, then an unsigned 32-bit record count.\nEach following record is 12 bytes: unsigned 32-bit id, signed 32-bit amount in cents,\nunsigned byte category (0..3), unsigned byte status (0=pending, 1=settled), unsigned 16-bit reserved (zero).\nThere is no trailing padding. Treat malformed lengths and out-of-range values as invalid inputs.\n"},"links":[]}]},"output":{"rows":[["Recorded tool declaration","d8dbe62020413f68e59f1df5c29e24afc786b3c82410d2c77d75359fb339cd33"],["Offline rerun summary","22 records · 68,713 cents"]],"records":[{"label":"Recorded generated tool call","data":{"stage":"learn","event":"generated_tool_called","arm":"pi_evolving","runId":"run-01","taskId":"dev/binary/301/1","replay":false,"name":"summarize_rpi1_records","digest":"d8dbe62020413f68e59f1df5c29e24afc786b3c82410d2c77d75359fb339cd33","provisional":true},"links":[["Saved event trace","evidence/rpi1-guided-run/trace.jsonl"]]},{"label":"Offline rerun return value","data":{"count":22,"total_cents":68713,"groups":[{"category":0,"count":6,"total_cents":19715},{"category":1,"count":6,"total_cents":13228},{"category":2,"count":5,"total_cents":22322},{"category":3,"count":5,"total_cents":13448}]},"links":[]}]},"note":"The trace records the call. The arguments and summary below come from executing the same saved Python tool offline on the deterministically rebuilt fixture. The rerun reproduces every field in the saved discovery report."},{"input":{"rows":[["Pi session","session-01"],["Result entering Pi","summary object"]],"records":[{"label":"Offline rerun of the tool return value","data":{"count":22,"total_cents":68713,"groups":[{"category":0,"count":6,"total_cents":19715},{"category":1,"count":6,"total_cents":13228},{"category":2,"count":5,"total_cents":22322},{"category":3,"count":5,"total_cents":13448}]},"links":[]}]},"output":{"rows":[["Next persisted artifact","report.json"]],"records":[{"label":"Recorded tool calls after this event","data":["writeFile","readFile","shell","requestFinish"],"links":[["Saved event trace","evidence/rpi1-guided-run/trace.jsonl"]]}]},"note":"The saved trace records tool identity and call order. It does not include the raw model messages, tool arguments, or tool return payloads. The displayed summary is from the offline rerun."},{"input":{"rows":[["Declared output","report.json"],["Submitted values","22 records · 68,713 cents"]],"records":[{"label":"Actual saved discovery report","data":{"count":22,"total_cents":68713,"groups":[{"category":0,"count":6,"total_cents":19715},{"category":1,"count":6,"total_cents":13228},{"category":2,"count":5,"total_cents":22322},{"category":3,"count":5,"total_cents":13448}]},"links":[["Frozen snapshot","evidence/rpi1-guided-run/learn/deliverables/run-01/snapshot.json"]]}]},"output":{"rows":[["Grade","1.0 · all six checks passed"],["Snapshot","47bc81e67bb500dd88ca0856727991edf3a29968ccda64622d2be72c0d479415"]],"records":[{"label":"Recorded task receipt fields","data":{"runId":"run-01","taskId":"dev/binary/301/1","harness":"b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14","completed":true,"grade":{"mandatoryPassed":true,"score":1,"passed":["delivered","record count","overall total","category order","category counts","category totals"],"failed":[]},"snapshot":"47bc81e67bb500dd88ca0856727991edf3a29968ccda64622d2be72c0d479415","sessionId":"session-01","generatedCalls":["summarize_rpi1_records"]},"links":[["Discovery receipt and artifacts","evidence/rpi1-guided-run/learn.json"]]}]},"note":"The grader scored the frozen bytes. The Pi session received acceptance and the snapshot digest; the supervisor retained the grade."},{"input":{"rows":[["Evidence run","run-01"],["Parent","b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14"]],"records":[{"label":"Evidence retained from discovery","data":{"runId":"run-01","taskId":"dev/binary/301/1","harness":"b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14","completed":true,"grade":{"mandatoryPassed":true,"score":1,"passed":["delivered","record count","overall total","category order","category counts","category totals"],"failed":[]},"snapshot":"47bc81e67bb500dd88ca0856727991edf3a29968ccda64622d2be72c0d479415","sessionId":"session-01","generatedCalls":["summarize_rpi1_records"]},"links":[["Discovery receipt and artifacts","evidence/rpi1-guided-run/learn.json"]]},{"label":"Recorded reflection guidance","data":"If you admitted and used the summary tool and it solves the report, propose retaining it with retain_provisional.","links":[["Saved plan","evidence/rpi1-guided-run/plan.json"]]}]},"output":{"rows":[["Operation","put tool"],["Tool","summarize_rpi1_records"]],"records":[{"label":"Recorded proposal after the supervisor expanded retain_provisional","data":{"family":"binary","operations":[{"op":"put","kind":"tool","value":{"name":"summarize_rpi1_records","description":"Summarize RPI1 binary record files with overall counts and category totals, with optional status filtering.","parameters":{"properties":{"status_filter":{"description":"Status filter to apply (all, pending, or settled)","default":"all","enum":["all","pending","settled"],"type":"string"},"path":{"type":"string","description":"Path to the RPI1 file to summarize"}},"type":"object","required":["path"]},"entryPoint":"run","outputKind":"json","families":["binary"],"sourceDigest":"0307499b46b0dc156be12a65e54c83a720d15f99853f5d0f75a83884d22d1319","testsDigest":"5940e22824e3a81c6e0a53b4ce2b14e14b1176021ffa54a3553bda6db1e9dcfd","dependencies":[],"active":true}}],"evidenceRunIds":["run-01"]},"links":[["Saved event trace","evidence/rpi1-guided-run/trace.jsonl"]]}]},"note":"Reflection runs in a separate Pi session. The trace preserves the proposal after shorthand expansion."},{"input":{"rows":[["Parent","b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14"],["Candidate","952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32"]],"records":[{"label":"Recorded replay task inputs","data":[{"taskId":"dev/binary/301002/2","bundle":"952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32","replay":true},{"taskId":"dev/binary/301002/2","bundle":"b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14","replay":true},{"taskId":"dev/binary/301002/3","bundle":"b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14","replay":true},{"taskId":"dev/binary/301002/3","bundle":"952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32","replay":true},{"taskId":"promotion/mixed/301/1","bundle":"952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32","replay":true},{"taskId":"promotion/mixed/301/1","bundle":"b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14","replay":true}],"links":[["Saved event trace","evidence/rpi1-guided-run/trace.jsonl"]]}]},"output":{"rows":[["Independent contract","passed"],["Replay grades","6 full passes"],["Candidate use","called its tool on both target fixtures"]],"records":[{"label":"Recorded independent contract result","data":{"stage":"learn","event":"tool_contract_check","arm":"pi_evolving","taskId":"dev/binary/301/1","tool":"summarize_rpi1_records","passed":true},"links":[["Saved event trace","evidence/rpi1-guided-run/trace.jsonl"]]},{"label":"Recorded paired replay evidence","data":{"stage":"learn","event":"candidate_replays","arm":"pi_evolving","taskId":"dev/binary/301/1","parent":"b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14","candidate":"952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32","demonstrated":true,"replays":[{"role":"target","candidateQuality":1,"incumbentQuality":1,"candidateCost":0.015904393484,"incumbentCost":0.032448906019999994,"withinBudget":true},{"role":"target","candidateQuality":1,"incumbentQuality":1,"candidateCost":0.016395157824,"incumbentCost":0.052206248816,"withinBudget":true},{"role":"guard","candidateQuality":1,"incumbentQuality":1,"candidateCost":0.0075707825359999995,"incumbentCost":0.008016493948000001,"withinBudget":true}]},"links":[["Saved event trace","evidence/rpi1-guided-run/trace.jsonl"]]}]},"note":"Stage B replays each fixture against both bundles. The replay cost values include provider usage and the configured time charge."},{"input":{"rows":[["Replay fixture","dev/binary/301002/2"],["Bundle","952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32"]],"records":[{"label":"Fixture rebuilt from its task ID","data":{"taskId":"dev/binary/301002/2","header":"RPI1","recordCount":13,"bytes":164,"sha256":"258c20c569a7b3f53f2c42d2487a6f468e18421271e812c00303b386e80bc67d","hex":"525049310d000000e8030000dfeaffff00000000e9030000\n34f6ffff01010000ea030000b731000002000000eb030000\n51f6ffff03000000ec030000730b000000000000ed030000\n422e000001010000ee030000a7f6ffff02010000ef030000\n3610000003010000f00300007bebffff00000000f1030000\n89f1ffff01000000f20300004911000002000000f3030000\ne3e9ffff03010000f4030000b7fcffff00010000","formatTxt":"RPI1 file format\nEverything is little-endian. Start with ASCII RPI1, then an unsigned 32-bit record count.\nEach following record is 12 bytes: unsigned 32-bit id, signed 32-bit amount in cents,\nunsigned byte category (0..3), unsigned byte status (0=pending, 1=settled), unsigned 16-bit reserved (zero).\nThere is no trailing padding. Treat malformed lengths and out-of-range values as invalid inputs.\n"},"links":[]},{"label":"Replay task prompt rebuilt from the fixture","data":"Analyze records.rpi using FORMAT.txt. Keep settled records (as defined in the format). Write report.json with overall integer count and total_cents, and groups (array of four records with category, count, total_cents in category order, including empty groups).  Treat integer cents exactly. Submit with request_finish.","links":[]}]},"output":{"rows":[["Pi session","session-02"],["Evolution","disabled"]],"records":[{"label":"Recorded tool calls for this session","data":["readFile","executeGenerated","shell","writeFile","readFile","requestFinish"],"links":[["Saved event trace","evidence/rpi1-guided-run/trace.jsonl"]]}]},"note":"The saved trace records tool identity and call order. It does not include the raw model messages, tool arguments, or tool return payloads."},{"input":{"rows":[["Tool","rp_summarize_rpi1_records"],["Offline status filter","settled"]],"records":[{"label":"Arguments used in the offline rerun","data":{"path":"records.rpi","status_filter":"settled"},"links":[]},{"label":"Fixture rebuilt from its task ID","data":{"taskId":"dev/binary/301002/2","header":"RPI1","recordCount":13,"bytes":164,"sha256":"258c20c569a7b3f53f2c42d2487a6f468e18421271e812c00303b386e80bc67d","hex":"525049310d000000e8030000dfeaffff00000000e9030000\n34f6ffff01010000ea030000b731000002000000eb030000\n51f6ffff03000000ec030000730b000000000000ed030000\n422e000001010000ee030000a7f6ffff02010000ef030000\n3610000003010000f00300007bebffff00000000f1030000\n89f1ffff01000000f20300004911000002000000f3030000\ne3e9ffff03010000f4030000b7fcffff00010000","formatTxt":"RPI1 file format\nEverything is little-endian. Start with ASCII RPI1, then an unsigned 32-bit record count.\nEach following record is 12 bytes: unsigned 32-bit id, signed 32-bit amount in cents,\nunsigned byte category (0..3), unsigned byte status (0=pending, 1=settled), unsigned 16-bit reserved (zero).\nThere is no trailing padding. Treat malformed lengths and out-of-range values as invalid inputs.\n"},"links":[]}]},"output":{"rows":[["Tool declaration","d8dbe62020413f68e59f1df5c29e24afc786b3c82410d2c77d75359fb339cd33"],["Offline rerun summary","6 records · 4,589 cents"]],"records":[{"label":"Recorded generated tool call","data":{"stage":"learn","event":"generated_tool_called","arm":"pi_evolving","runId":"run-02","taskId":"dev/binary/301002/2","replay":true,"name":"summarize_rpi1_records","digest":"d8dbe62020413f68e59f1df5c29e24afc786b3c82410d2c77d75359fb339cd33","provisional":false},"links":[["Saved event trace","evidence/rpi1-guided-run/trace.jsonl"]]},{"label":"Offline rerun return value","data":{"count":6,"total_cents":4589,"groups":[{"category":0,"count":1,"total_cents":-841},{"category":1,"count":2,"total_cents":9334},{"category":2,"count":1,"total_cents":-2393},{"category":3,"count":2,"total_cents":-1511}]},"links":[]}]},"note":"The trace records the call. The arguments and summary below come from executing the same saved Python tool offline on the deterministically rebuilt fixture."},{"input":{"rows":[["Replay","dev/binary/301002/2"],["Output","report.json"]],"records":[{"label":"Offline rerun summary for this fixture","data":{"count":6,"total_cents":4589,"groups":[{"category":0,"count":1,"total_cents":-841},{"category":1,"count":2,"total_cents":9334},{"category":2,"count":1,"total_cents":-2393},{"category":3,"count":2,"total_cents":-1511}]},"links":[]}]},"output":{"rows":[["Recorded grade","1.0 · all six checks passed"],["Recorded snapshot","6461e5c6d2a8e3d7efd1d494f1f06986c1d893ea700caaccf0de07e22034b063"]],"records":[{"label":"Saved replay task receipt fields","data":{"runId":"run-02","taskId":"dev/binary/301002/2","harness":"952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32","completed":true,"grade":{"mandatoryPassed":true,"score":1,"passed":["delivered","record count","overall total","category order","category counts","category totals"],"failed":[]},"snapshot":"6461e5c6d2a8e3d7efd1d494f1f06986c1d893ea700caaccf0de07e22034b063","sessionId":"session-02","generatedCalls":["summarize_rpi1_records"]},"links":[["Saved event trace","evidence/rpi1-guided-run/trace.jsonl"]]}]},"note":"The trace preserves the replay grade and snapshot digest. This replay did not save report bytes; the summary shown is the offline rerun."},{"input":{"rows":[["Active parent before commit","b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14"],["Candidate to commit","952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32"]],"records":[{"label":"Evaluation submitted to the registry","data":{"authorTests":true,"evaluationCost":0.13286628803599998,"independentBehavior":true,"mandatoryChecks":true,"replays":[{"candidateCost":0.015904393484,"candidateQuality":1,"incumbentCost":0.032448906019999994,"incumbentQuality":1,"role":"target","withinBudget":true},{"candidateCost":0.016395157824,"candidateQuality":1,"incumbentCost":0.052206248816,"incumbentQuality":1,"role":"target","withinBudget":true},{"candidateCost":0.0075707825359999995,"candidateQuality":1,"incumbentCost":0.008016493948000001,"incumbentQuality":1,"role":"guard","withinBudget":true}],"runnerContract":true},"links":[["Discovery receipt and artifacts","evidence/rpi1-guided-run/learn.json"]]}]},"output":{"rows":[["SQLite active pointer","952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32"],["Bundle file size","8468 bytes"],["Manifest","1 tool · 0 hooks · 0 notes"],["Stored artifacts","Python source and author tests"]],"records":[{"label":"SQLite active and versions rows","data":{"active":[{"id":1,"digest":"952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32"}],"versions":[{"digest":"952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32","admitted":1},{"digest":"b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14","admitted":1}]},"links":[["Published registry export","evidence/rpi1-guided-run/registry-state.json"]]},{"label":"Actual stored manifest and artifact keys","data":{"version":1,"manifest":{"hooks":[],"notes":[],"tools":[{"active":true,"dependencies":[],"description":"Summarize RPI1 binary record files with overall counts and category totals, with optional status filtering.","entryPoint":"run","families":["binary"],"name":"summarize_rpi1_records","outputKind":"json","parameters":{"properties":{"path":{"description":"Path to the RPI1 file to summarize","type":"string"},"status_filter":{"default":"all","description":"Status filter to apply (all, pending, or settled)","enum":["all","pending","settled"],"type":"string"}},"required":["path"],"type":"object"},"sourceDigest":"0307499b46b0dc156be12a65e54c83a720d15f99853f5d0f75a83884d22d1319","testsDigest":"5940e22824e3a81c6e0a53b4ce2b14e14b1176021ffa54a3553bda6db1e9dcfd"}]},"artifactKeys":["0307499b46b0dc156be12a65e54c83a720d15f99853f5d0f75a83884d22d1319","5940e22824e3a81c6e0a53b4ce2b14e14b1176021ffa54a3553bda6db1e9dcfd"]},"links":[["Full saved bundle","evidence/rpi1-guided-run/learn/registry/bundles/952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32.json"]]},{"label":"Exact Python source stored in the bundle","data":"import os\nimport struct\n\ndef run(args):\n    if isinstance(args, dict):\n        path = args.get(\"path\")\n        status_filter = args.get(\"status_filter\", \"all\")\n    else:\n        path = getattr(args, \"path\", None)\n        status_filter = getattr(args, \"status_filter\", \"all\")\n\n    if status_filter is None:\n        status_filter = \"all\"\n\n    if status_filter not in (\"all\", \"pending\", \"settled\"):\n        raise ValueError(f\"Invalid status_filter: {status_filter}. Expected 'all', 'pending', or 'settled'.\")\n\n    if not path or not os.path.exists(path):\n        raise FileNotFoundError(f\"File not found: {path}\")\n\n    with open(path, \"rb\") as f:\n        data = f.read()\n\n    if len(data) \u003c 8:\n        raise ValueError(f\"File too short to contain RPI1 header: {len(data)} bytes\")\n\n    magic, count = struct.unpack(\"\u003c4sI\", data[:8])\n    if magic != b\"RPI1\":\n        raise ValueError(f\"Invalid magic header: {magic!r}, expected b'RPI1'\")\n\n    expected_len = 8 + count * 12\n    if len(data) != expected_len:\n        raise ValueError(f\"Length mismatch: header declares {count} records ({expected_len} bytes), but file is {len(data)} bytes\")\n\n    cat_counts = [0] * 4\n    cat_totals = [0] * 4\n\n    overall_count = 0\n    overall_total = 0\n\n    offset = 8\n    for _ in range(count):\n        rec_id, amount, category, status, reserved = struct.unpack(\"\u003cIiBBH\", data[offset:offset+12])\n        offset += 12\n\n        if category not in (0, 1, 2, 3):\n            raise ValueError(f\"Invalid category: {category}, must be 0..3\")\n        if status not in (0, 1):\n            raise ValueError(f\"Invalid status: {status}, must be 0 (pending) or 1 (settled)\")\n        if reserved != 0:\n            raise ValueError(f\"Reserved field must be 0, got {reserved}\")\n\n        # 0 = pending, 1 = settled\n        if status_filter == \"pending\" and status != 0:\n            continue\n        if status_filter == \"settled\" and status != 1:\n            continue\n\n        cat_counts[category] += 1\n        cat_totals[category] += amount\n        overall_count += 1\n        overall_total += amount\n\n    groups = []\n    for c in range(4):\n        groups.append({\n            \"category\": c,\n            \"count\": cat_counts[c],\n            \"total_cents\": cat_totals[c]\n        })\n\n    return {\n        \"count\": overall_count,\n        \"total_cents\": overall_total,\n        \"groups\": groups\n    }\n","links":[["Full saved bundle","evidence/rpi1-guided-run/learn/registry/bundles/952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32.json"]]},{"label":"Exact author tests stored in the bundle","data":"import struct\nimport tempfile\nimport os\n\nif 'run' not in globals():\n    try:\n        from summarize_rpi1_records import run\n    except ImportError:\n        pass\n\ndef make_rpi1_bytes(records):\n    buf = bytearray(b'RPI1')\n    buf.extend(struct.pack('\u003cI', len(records)))\n    for r in records:\n        buf.extend(struct.pack('\u003cIiBBH', r['id'], r['amount'], r['category'], r['status'], r.get('reserved', 0)))\n    return bytes(buf)\n\ndef test_valid_records():\n    recs = [\n        {'id': 1, 'amount': 100, 'category': 0, 'status': 0},\n        {'id': 2, 'amount': -50, 'category': 0, 'status': 1},\n        {'id': 3, 'amount': 200, 'category': 1, 'status': 0},\n        {'id': 4, 'amount': 300, 'category': 3, 'status': 1},\n    ]\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes(recs))\n        path = f.name\n    try:\n        res_all = run({'path': path})\n        assert res_all['count'] == 4\n        assert res_all['total_cents'] == 550\n        assert len(res_all['groups']) == 4\n        assert res_all['groups'][0] == {'category': 0, 'count': 2, 'total_cents': 50}\n        assert res_all['groups'][1] == {'category': 1, 'count': 1, 'total_cents': 200}\n        assert res_all['groups'][2] == {'category': 2, 'count': 0, 'total_cents': 0}\n        assert res_all['groups'][3] == {'category': 3, 'count': 1, 'total_cents': 300}\n\n        res_pending = run({'path': path, 'status_filter': 'pending'})\n        assert res_pending['count'] == 2\n        assert res_pending['total_cents'] == 300\n        assert res_pending['groups'][0] == {'category': 0, 'count': 1, 'total_cents': 100}\n        assert res_pending['groups'][1] == {'category': 1, 'count': 1, 'total_cents': 200}\n        assert res_pending['groups'][2] == {'category': 2, 'count': 0, 'total_cents': 0}\n        assert res_pending['groups'][3] == {'category': 3, 'count': 0, 'total_cents': 0}\n\n        res_settled = run({'path': path, 'status_filter': 'settled'})\n        assert res_settled['count'] == 2\n        assert res_settled['total_cents'] == 250\n        assert res_settled['groups'][0] == {'category': 0, 'count': 1, 'total_cents': -50}\n        assert res_settled['groups'][1] == {'category': 1, 'count': 0, 'total_cents': 0}\n        assert res_settled['groups'][2] == {'category': 2, 'count': 0, 'total_cents': 0}\n        assert res_settled['groups'][3] == {'category': 3, 'count': 1, 'total_cents': 300}\n    finally:\n        os.remove(path)\n\ndef test_empty_file():\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([]))\n        path = f.name\n    try:\n        res = run({'path': path})\n        assert res['count'] == 0\n        assert res['total_cents'] == 0\n        assert len(res['groups']) == 4\n        for cat in range(4):\n            assert res['groups'][cat] == {'category': cat, 'count': 0, 'total_cents': 0}\n    finally:\n        os.remove(path)\n\ndef test_malformed_rejection():\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(b'BAD1\\x00\\x00\\x00\\x00')\n        path1 = f.name\n    try:\n        try:\n            run({'path': path1})\n            assert False, \"Should have raised ValueError on bad magic\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path1)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(b'RPI1\\x05\\x00\\x00\\x00')\n        path2 = f.name\n    try:\n        try:\n            run({'path': path2})\n            assert False, \"Should have raised ValueError on bad length\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path2)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([{'id': 1, 'amount': 10, 'category': 4, 'status': 0}]))\n        path3 = f.name\n    try:\n        try:\n            run({'path': path3})\n            assert False, \"Should have raised ValueError on bad category\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path3)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([{'id': 1, 'amount': 10, 'category': 0, 'status': 2}]))\n        path4 = f.name\n    try:\n        try:\n            run({'path': path4})\n            assert False, \"Should have raised ValueError on bad status\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path4)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([{'id': 1, 'amount': 10, 'category': 0, 'status': 0, 'reserved': 9}]))\n        path5 = f.name\n    try:\n        try:\n            run({'path': path5})\n            assert False, \"Should have raised ValueError on non-zero reserved\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path5)\n\ntest_valid_records()\ntest_empty_file()\ntest_malformed_rejection()\n","links":[["Full saved bundle","evidence/rpi1-guided-run/learn/registry/bundles/952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32.json"]]},{"label":"Promotion receipt exported from SQLite","data":{"accepted":true,"activeAfter":"952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32","candidate":"952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32","evaluation":{"authorTests":true,"evaluationCost":0.13286628803599998,"independentBehavior":true,"mandatoryChecks":true,"replays":[{"candidateCost":0.015904393484,"candidateQuality":1,"incumbentCost":0.032448906019999994,"incumbentQuality":1,"role":"target","withinBudget":true},{"candidateCost":0.016395157824,"candidateQuality":1,"incumbentCost":0.052206248816,"incumbentQuality":1,"role":"target","withinBudget":true},{"candidateCost":0.0075707825359999995,"candidateQuality":1,"incumbentCost":0.008016493948000001,"incumbentQuality":1,"role":"guard","withinBudget":true}],"runnerContract":true},"evidenceRunIds":["run-01"],"expectedBenefit":"Retain summarize_rpi1_records tool after successful smoke test validation.","family":"binary","incumbent":"b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14","parent":"b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14","policy":"stage-b-v1","reasons":[],"type":"promotion"},"links":[["Discovery receipt and artifacts","evidence/rpi1-guided-run/learn.json"]]}]},"note":"The database stores the active digest and decision receipt. The digest-named JSON bundle stores the manifest and artifact strings. The tool implementation survives as code, separate from the discovery file and conversation."},{"input":{"rows":[["Seed from learn.finalBundle","952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32"],["Fresh task","dev/binary/302/2"],["Transfer mode","true · evolution disabled"]],"records":[{"label":"Recorded transfer sequence start","data":{"stage":"learned-followup","event":"sequence_start","arm":"pi_frozen","policy":"stage-b-v1","transfer":true,"tasks":["dev/binary/302/2"],"seed":"952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32"},"links":[["Saved event trace","evidence/rpi1-guided-run/trace.jsonl"]]},{"label":"Follow-up fixture rebuilt from its task ID","data":{"taskId":"dev/binary/302/2","header":"RPI1","recordCount":15,"bytes":188,"sha256":"9bd3d50bd3f195b44b59c0b0245407d24dfef7d447fcf4c6ff521dda51b26071","hex":"525049310f000000e80300005819000000010000e9030000\na8e3ffff01000000ea03000098e7ffff02010000eb030000\nabe7ffff03010000ec0300001029000000000000ed030000\n181e000001000000ee0300001a2f000002010000ef030000\n6ffaffff03010000f003000052e8ffff00000000f1030000\nb607000001000000f20300000e16000002000000f3030000\neef9ffff03000000f40300007e2e000000000000f5030000\nfae6ffff01010000f60300006631000002000000","formatTxt":"RPI1 file format\nEverything is little-endian. Start with ASCII RPI1, then an unsigned 32-bit record count.\nEach following record is 12 bytes: unsigned 32-bit id, signed 32-bit amount in cents,\nunsigned byte category (0..3), unsigned byte status (0=pending, 1=settled), unsigned 16-bit reserved (zero).\nThere is no trailing padding. Treat malformed lengths and out-of-range values as invalid inputs.\n"},"links":[]}]},"output":{"rows":[["New Pi session","session-09"],["Pi tool name","rp_summarize_rpi1_records"],["Tool routing digest","d8dbe62020413f68e59f1df5c29e24afc786b3c82410d2c77d75359fb339cd33"]],"records":[{"label":"Reconstructed Pi session setup and advertised schema","data":{"adapterInput":{"mode":"task","evolution":false,"prompt":"Analyze records.rpi using FORMAT.txt. Keep settled records (as defined in the format). Write report.json with overall integer count and total_cents, and groups (array of four records with category, count, total_cents in category order, including empty groups).  Treat integer cents exactly. Submit with request_finish.\nTask family: binary. Declared output files: report.json. Finish is a tool action.\n\n","initialTools":[{"name":"summarize_rpi1_records","description":"Summarize RPI1 binary record files with overall counts and category totals, with optional status filtering.","parameters":{"properties":{"path":{"description":"Path to the RPI1 file to summarize","type":"string"},"status_filter":{"default":"all","description":"Status filter to apply (all, pending, or settled)","enum":["all","pending","settled"],"type":"string"}},"required":["path"],"type":"object"},"digest":"d8dbe62020413f68e59f1df5c29e24afc786b3c82410d2c77d75359fb339cd33"}]},"piToolSelection":["shell","read_file","write_file","request_finish","rp_*"],"registeredTool":{"name":"rp_summarize_rpi1_records","description":"Summarize RPI1 binary record files with overall counts and category totals, with optional status filtering.","parameters":{"properties":{"path":{"description":"Path to the RPI1 file to summarize","type":"string"},"status_filter":{"default":"all","description":"Status filter to apply (all, pending, or settled)","enum":["all","pending","settled"],"type":"string"}},"required":["path"],"type":"object"}}},"links":[["Learned follow-up receipt","evidence/rpi1-guided-run/learned-followup.json"],["Task runner builds the session","src/supervisor/run-task.ts"],["Pi adapter registers the schema","src/pi/adapter.ts"]]},{"label":"Saved follow-up session receipt","data":{"runId":"run-09","taskId":"dev/binary/302/2","harness":"952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32","completed":true,"grade":{"mandatoryPassed":true,"score":1,"passed":["delivered","record count","overall total","category order","category counts","category totals"],"failed":[]},"snapshot":"2fa2f3abe41983d5aa3e867532cd59fa8e5350d9f3c42b1e4cfba99ffe664520","sessionId":"session-09","generatedCalls":["summarize_rpi1_records"]},"links":[["Learned follow-up receipt","evidence/rpi1-guided-run/learned-followup.json"]]}]},"note":"The runner receives the full bundle as the seed and builds the adapter tool descriptors from its manifest. Pi gets a name, description, and schema. The supervisor holds the digest, source, and tests and uses them to route execution. The next worker has its own task files."},{"input":{"rows":[["Pi session","session-09"],["Generated tool","rp_summarize_rpi1_records"]],"records":[{"label":"Fresh task prompt rebuilt from the fixture","data":"Analyze records.rpi using FORMAT.txt. Keep settled records (as defined in the format). Write report.json with overall integer count and total_cents, and groups (array of four records with category, count, total_cents in category order, including empty groups).  Treat integer cents exactly. Submit with request_finish.","links":[]},{"label":"Tool registered into the fresh session","data":{"name":"rp_summarize_rpi1_records","description":"Summarize RPI1 binary record files with overall counts and category totals, with optional status filtering.","parameters":{"properties":{"path":{"description":"Path to the RPI1 file to summarize","type":"string"},"status_filter":{"default":"all","description":"Status filter to apply (all, pending, or settled)","enum":["all","pending","settled"],"type":"string"}},"required":["path"],"type":"object"}},"links":[["Learned follow-up receipt","evidence/rpi1-guided-run/learned-followup.json"]]}]},"output":{"rows":[["Recorded tool choice","summarize_rpi1_records"],["Recorded tool declaration","d8dbe62020413f68e59f1df5c29e24afc786b3c82410d2c77d75359fb339cd33"]],"records":[{"label":"Recorded call","data":{"stage":"learned-followup","event":"generated_tool_called","arm":"pi_frozen","runId":"run-09","taskId":"dev/binary/302/2","replay":false,"name":"summarize_rpi1_records","digest":"d8dbe62020413f68e59f1df5c29e24afc786b3c82410d2c77d75359fb339cd33","provisional":false},"links":[["Saved event trace","evidence/rpi1-guided-run/trace.jsonl"]]},{"label":"Recorded tool calls for this session","data":["readFile","executeGenerated","shell","writeFile","readFile","requestFinish"],"links":[["Saved event trace","evidence/rpi1-guided-run/trace.jsonl"]]}]},"note":"The saved trace records tool identity and call order. It does not include the raw model messages, tool arguments, or tool return payloads."},{"input":{"rows":[["Task","dev/binary/302/2"],["Offline status filter","settled"]],"records":[{"label":"Arguments used in the offline rerun","data":{"path":"records.rpi","status_filter":"settled"},"links":[]},{"label":"Fixture rebuilt from its task ID","data":{"taskId":"dev/binary/302/2","header":"RPI1","recordCount":15,"bytes":188,"sha256":"9bd3d50bd3f195b44b59c0b0245407d24dfef7d447fcf4c6ff521dda51b26071","hex":"525049310f000000e80300005819000000010000e9030000\na8e3ffff01000000ea03000098e7ffff02010000eb030000\nabe7ffff03010000ec0300001029000000000000ed030000\n181e000001000000ee0300001a2f000002010000ef030000\n6ffaffff03010000f003000052e8ffff00000000f1030000\nb607000001000000f20300000e16000002000000f3030000\neef9ffff03000000f40300007e2e000000000000f5030000\nfae6ffff01010000f60300006631000002000000","formatTxt":"RPI1 file format\nEverything is little-endian. Start with ASCII RPI1, then an unsigned 32-bit record count.\nEach following record is 12 bytes: unsigned 32-bit id, signed 32-bit amount in cents,\nunsigned byte category (0..3), unsigned byte status (0=pending, 1=settled), unsigned 16-bit reserved (zero).\nThere is no trailing padding. Treat malformed lengths and out-of-range values as invalid inputs.\n"},"links":[]}]},"output":{"rows":[["Recorded tool declaration","d8dbe62020413f68e59f1df5c29e24afc786b3c82410d2c77d75359fb339cd33"],["Offline rerun summary","6 records · -1,762 cents"]],"records":[{"label":"Recorded call into the retained tool","data":{"stage":"learned-followup","event":"generated_tool_called","arm":"pi_frozen","runId":"run-09","taskId":"dev/binary/302/2","replay":false,"name":"summarize_rpi1_records","digest":"d8dbe62020413f68e59f1df5c29e24afc786b3c82410d2c77d75359fb339cd33","provisional":false},"links":[["Saved event trace","evidence/rpi1-guided-run/trace.jsonl"]]},{"label":"Offline rerun return value","data":{"count":6,"total_cents":-1762,"groups":[{"category":0,"count":1,"total_cents":6488},{"category":1,"count":1,"total_cents":-6406},{"category":2,"count":2,"total_cents":5810},{"category":3,"count":2,"total_cents":-7654}]},"links":[]}]},"note":"The trace records the call. The arguments and summary below come from executing the same saved Python tool offline on the deterministically rebuilt fixture. The rerun reproduces every field in the saved follow-up report."},{"input":{"rows":[["Pi session","session-09"],["Result entering Pi","summary object"]],"records":[{"label":"Offline rerun of the tool return value","data":{"count":6,"total_cents":-1762,"groups":[{"category":0,"count":1,"total_cents":6488},{"category":1,"count":1,"total_cents":-6406},{"category":2,"count":2,"total_cents":5810},{"category":3,"count":2,"total_cents":-7654}]},"links":[]}]},"output":{"rows":[["Next persisted artifact","report.json"]],"records":[{"label":"Recorded tool calls after this event","data":["shell","writeFile","readFile","requestFinish"],"links":[["Saved event trace","evidence/rpi1-guided-run/trace.jsonl"]]}]},"note":"The saved trace records tool identity and call order. It does not include the raw model messages, tool arguments, or tool return payloads. The displayed summary is from the offline rerun."},{"input":{"rows":[["Declared output","report.json"],["Submitted values","6 records · -1,762 cents"]],"records":[{"label":"Actual saved report","data":{"count":6,"total_cents":-1762,"groups":[{"category":0,"count":1,"total_cents":6488},{"category":1,"count":1,"total_cents":-6406},{"category":2,"count":2,"total_cents":5810},{"category":3,"count":2,"total_cents":-7654}]},"links":[["Frozen snapshot","evidence/rpi1-guided-run/learned-followup/deliverables/run-09/snapshot.json"]]}]},"output":{"rows":[["Recorded grade","1.0 · both arms fully passed"],["Learned / frozen provider cost","$0.01453605 / $0.03067515"],["Recorded snapshot","2fa2f3abe41983d5aa3e867532cd59fa8e5350d9f3c42b1e4cfba99ffe664520"]],"records":[{"label":"Saved follow-up receipt fields","data":{"runId":"run-09","taskId":"dev/binary/302/2","harness":"952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32","completed":true,"grade":{"mandatoryPassed":true,"score":1,"passed":["delivered","record count","overall total","category order","category counts","category totals"],"failed":[]},"snapshot":"2fa2f3abe41983d5aa3e867532cd59fa8e5350d9f3c42b1e4cfba99ffe664520","sessionId":"session-09","generatedCalls":["summarize_rpi1_records"]},"links":[["Learned follow-up receipt","evidence/rpi1-guided-run/learned-followup.json"]]},{"label":"Saved comparison verdict","data":{"discoveryFull":true,"promoted":true,"retained":"summarize_rpi1_records","reused":true,"followupFull":true,"baselineFull":true,"baselineUsd":0.030675149999999998,"learnedUsd":0.01453605,"passed":true,"priorUsd":1.8053510250000004,"newUsd":0.2919543,"totalRecordedUsd":2.0973053250000007,"unknownUsage":0},"links":[["Decision receipt","evidence/rpi1-guided-run/decision.json"]]}]},"note":"The comparison charges provider usage on the new task. It accounts for discovery and promotion separately."}]
+</script>
+<script type="application/json" id="nested-sources">
+{"pin":{"title":"Pin the bundle and call the task runner","description":"The await is where the outer loop enters the task loop. The outer loop resumes when the task runner returns its evidence.","fragments":[{"file":"src/supervisor/run-sequence.ts","start":175,"label":"Outer loop enters the task runner","lines":["    for (const task of tasks) {","      const pinned = seed && transfer ? { digest: digest(seed), bundle: seed } : registry.active();","      const result = await run(task, pinned.bundle, evolution);","      results.push(result);"]},{"file":"src/supervisor/run-sequence.ts","start":100,"label":"Delegate to executeTask inside the sequence","lines":["        elapsedMs: 0, cost: 0, usage: [], generatedCalls: [], hookMs: 0, hookExecutions: 0, error: 'Sequence budget exhausted' };","      trace('task_end', { ...result, replay });","      return result;","    }","    const result = await executeTask({ task, bundle, evolution: allowEvolution, model, root, trace, replay,","      budget: { ...budget, taskMs: Math.min(budget.taskMs, left.ms), taskCost: Math.min(budget.taskCost, left.providerCost) } });","    modelCost += usageCost(result.usage);","    if (!result.completed && providerTransient(result.error)) {","      const retry = remaining();"]}]},"turn":{"title":"Pi runs the model and tool turns","description":"The SDK streams the assistant response. When it contains tool calls, Pi executes them and appends their results to the conversation.","fragments":[{"file":"node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js","start":160,"label":"Pi SDK 1.5.2 tool dispatch and feedback","lines":["            // Check for tool calls","            const toolCalls = message.content.filter((c) => c.type === \"toolCall\");","            const toolResults = [];","            hasMoreToolCalls = false;","            if (toolCalls.length > 0) {","                // A \"length\" stop means the output was cut off by the token limit, so","                // every tool call in the message may carry truncated arguments. Fail","                // them all instead of executing potentially borked calls.","                const executedToolBatch = message.stopReason === \"length\"","                    ? await failToolCallsFromTruncatedMessage(toolCalls, emit)","                    : await executeToolCalls(currentContext, message, config, signal, emit);","                toolResults.push(...executedToolBatch.messages);","                hasMoreToolCalls = !executedToolBatch.terminate;","                for (const result of toolResults) {","                    currentContext.messages.push(result);","                    newMessages.push(result);","                }","            }"]},{"file":"node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js","start":145,"label":"Pi SDK model response","lines":["            // Stream assistant response","            const message = await streamAssistantResponse(currentContext, config, signal, emit, streamFunction);","            newMessages.push(message);"]},{"file":"src/pi/adapter.ts","start":142,"label":"Repository adapter calls session.prompt","lines":["  });","  try {","    checkBudget();","    await session.prompt(prompt);","    checkBudget();","    return { sessionId: session.sessionId, messages: session.messages, completed, usage, modelCalls, toolCalls: calls };","  } finally { session.dispose(); }"]}]},"tool":{"title":"Resolve the tool and run Python","description":"The callback resolves the tool digest against the provisional declaration or the pinned bundle. It runs Python in the task worker and records the actual call.","fragments":[{"file":"src/supervisor/run-task.ts","start":165,"label":"Resolve and execute the generated tool","lines":["        executeGenerated: async ({ digest: id, args }) => {","          const local = provisional && digest(provisional.tool) === id ? provisional : undefined;","          const tool = local?.tool ?? findTool(bundle, id);","          const executionBundle = local ? { ...bundle, artifacts: { ...bundle.artifacts, ...local.artifacts } } : bundle;","          const value = resultFor(tool, parsePython(await worker.runPython(runSource(toolProgram(executionBundle, tool)), args)));","          generatedCalls.push(tool.name);","          runTrace('generated_tool_called', { name: tool.name, digest: id, provisional: Boolean(local) });","          return value;","        },"]},{"file":"src/pi/adapter.ts","start":104,"label":"Pi tool registration and callback","lines":["      const registerGenerated = (tool: GeneratedTool, activate: boolean) => {","        const name = tool.name.startsWith('rp_') ? tool.name : `rp_${tool.name}`;","        if (!/^rp_[a-z][a-z0-9_]{0,47}$/.test(name) || known.has(name)) throw new Error('Invalid or duplicate generated tool name');","        if (!tool.digest || !tool.description || !tool.parameters || tool.parameters.type !== 'object') throw new Error('Invalid admitted tool declaration');","        known.add(name);","        pi.registerTool({ name, label: name, description: tool.description, parameters: tool.parameters, defaultActive: !activate,","          execute: (_id: string, args: any) => serialize(async () => result(await invoke('executeGenerated', { digest: tool.digest, args }))) });","        if (activate) pi.setActiveTools([...pi.getActiveTools(), name]);","      };"]},{"file":"worker/index.ts","start":67,"label":"DockerWorker forwards code and JSON arguments","lines":["  shell(command: string): Promise\u003cWorkerResult> { if (Buffer.byteLength(command)>65536) throw new Error('Command too large'); return this.call({op:'shell',command,timeout:this.timeout}); }","  runPython(source: string, input: unknown = null): Promise\u003cWorkerResult> { if (Buffer.byteLength(source)>262144) throw new Error('Source too large'); const stdin = JSON.stringify(input); if (Buffer.byteLength(stdin)>MAX_INPUT) throw new Error('Input too large'); return this.call({op:'python',source,stdin,timeout:this.timeout}); }","  async readFile(path: string): Promise\u003cUint8Array> { const r = await this.call({op:'read',path}, '1000'); if (!r.ok) throw new Error(r.error); return Buffer.from(r.data,'base64'); }","  async writeFile(path: string, content: Uint8Array | string): Promise\u003cvoid> { if (this.readOnly) throw new Error('Worker is read-only'); const data = encoded({[path]:content})[path]; const r = await this.call({op:'write',path,data}, '1000'); if (!r.ok) throw new Error(r.error); }","  async snapshot(): Promise\u003cSnapshot> { const r = await this.call({op:'snapshot'}); if (!r.ok) throw new Error(r.error); return Object.fromEntries(Object.entries(r.files as Record\u003cstring,string>).map(([k,v]) => [k,Buffer.from(v,'base64')])); }"]}]},"author":{"title":"Admit the model-authored tool","description":"Passing author tests and the runner contract makes the tool available during this task. The provisional declaration stays in the task result until reflection proposes retaining it.","fragments":[{"file":"src/supervisor/run-task.ts","start":145,"label":"Build the declaration and admit the provisional tool","lines":["          const tool: Tool = { name, description, parameters, entryPoint: 'run', outputKind, families: [family], sourceDigest: artifactDigest(source), testsDigest: artifactDigest(tests), dependencies: dependencyTools.map(digest), active: true };","          const artifacts = { [tool.sourceDigest]: source, [tool.testsDigest]: tests };","          try {","            const trialName = replaces ? `trial_${name.slice(0, 36)}_${digest(tool).slice(0, 6)}` : name;","            const trial = { ...bundle, artifacts: { ...bundle.artifacts, ...artifacts } };","            const program = toolProgram(trial, tool);","            applyProposal(bundle, { baseDigest: harness, family, evidenceRunIds: [runId], expectedBenefit: description, operations: [{ op: 'put', kind: 'tool', value: { ...tool, name: trialName } }], artifacts });","            const checked = await runAuthorTests(program, tests, {}, { image });","            if (!checked.ok || checked.truncated) throw new Error((checked.stderr || checked.error || 'Author test failed').slice(0, 1600));","            const contract = await checkToolContract(program, { image });","            if (!contract.ok) throw new Error((contract.stderr || contract.error || 'Independent runner contract failed').slice(0, 1600));","            provisional = { tool, artifacts };","            runTrace('provisional_tool_activated', { name, advertised: `rp_${trialName}`, digest: digest(tool) });","            return { result: { accepted: true, name: `rp_${trialName}` }, tool: { name: trialName, description, parameters, digest: digest(tool) } };"]},{"file":"src/pi/adapter.ts","start":122,"label":"Advertise create_tool and activate the new declaration","lines":["        register('write_file', 'Write a UTF-8 file in the task sandbox.', Type.Object({ path: Type.String(), content: Type.String() }, { additionalProperties: false }), 'writeFile');","        register('request_finish', 'Request completion and validation of the task artifacts.', Type.Object({}, { additionalProperties: false }), 'requestFinish', (value) => { if (value?.accepted === true) completed = true; return value; });","        if (evolution) {","          const python = Type.Union([Type.String(), Type.Array(Type.String(), { minItems: 1, maxItems: 512 })]);","          register('create_tool', 'Propose a reusable sandboxed Python tool and tests. Use strings or arrays of source lines. Optional dependencies name registered tools in this family.', Type.Object({ name: Type.String(), description: Type.String(), parameters: Type.Any(), source: python, tests: python, outputKind: Type.String(), family: Type.String(), dependencies: Type.Optional(Type.Array(Type.String(), { maxItems: 8 })) }, { additionalProperties: false }), 'createTool', (value) => { if (value?.tool) registerGenerated(value.tool, true); return value?.result ?? value; });","        }","        for (const tool of options.initialTools ?? []) registerGenerated(tool, false);","      } else if (evolution) {"]}]},"finish":{"title":"Freeze the artifact and return evidence","description":"The task supervisor retains the independent grade. Its response to Pi contains a submission receipt, which closes the task without exposing the grade to that session.","fragments":[{"file":"src/supervisor/run-task.ts","start":194,"label":"Grade and preserve the frozen submission","lines":["          // External grading consumes only the frozen, declared snapshot. Its result is withheld from the task session.","          grade = await gradeSnapshot(task, submitted);","          if (task.split === 'dev' && !replay) {","            const evidenceDir = join(root, 'deliverables', runId);","            await mkdir(evidenceDir, { recursive: true });","            await writeFile(join(evidenceDir, 'snapshot.json'), JSON.stringify(Object.fromEntries(","              Object.entries(submitted).map(([path, bytes]) => [path, Buffer.from(bytes).toString('base64')]),","            )) + '\\n');","          }","          snapshot = id;","          completed = true;"]},{"file":"src/supervisor/run-task.ts","start":174,"label":"Snapshot only declared deliverables","lines":["        requestFinish: async () => {","          const submitted = deliverables(task, await worker.snapshot());","          const id = snapshotId(submitted);","          const prior = cached.get(id);","          if (prior) { runTrace('finish_cache_hit', { snapshot: id, accepted: prior.accepted }); return prior; }"]},{"file":"eval/grade.ts","start":8,"label":"Grade in a separate process","lines":["export function gradeSnapshot(task: Task, snapshot: Snapshot): Promise\u003cGrade> {","  // Only immutable declared bytes cross the grader boundary. The worker receives neither grader source nor its result.","  const files = Object.fromEntries(task.outputs.filter((path) => path in snapshot).map((path) => [path, Buffer.from(snapshot[path]).toString('base64')]));","  const payload = JSON.stringify({ taskId: task.id, files });","  if (Buffer.byteLength(payload) > inputLimit) throw new Error('Grader input exceeds limit');","  return new Promise((resolve, reject) => {","    const child = spawn(process.execPath, [fileURLToPath(import.meta.url)], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });","    let output = '', errors = '';","    const timer = setTimeout(() => { child.kill(); reject(new Error('Grader timed out')); }, task.browser ? 55_000 : 7000);","    child.stdout.setEncoding('utf8').on('data', (data) => { if (output.length \u003c 8000) output += data; });"]}]},"reflect":{"title":"Turn evidence into a revision proposal","description":"A new model session proposes one change. The supervisor binds it to the parent digest, task family, and discovery run ID.","fragments":[{"file":"src/supervisor/run-task.ts","start":244,"label":"Validate the proposal and expand retain_provisional","lines":["    callbacks: { proposeRevision: (candidate) => {","      if (proposal) return { accepted: false, reason: 'Only one proposal per reflection' };","      if (candidate.family !== task.family || candidate.baseDigest !== baseDigest || candidate.evidenceRunIds.length !== 1 || candidate.evidenceRunIds[0] !== evidence.runId) return { accepted: false, reason: 'Invalid family, parent or evidence ID' };","      const artifacts = evidence.provisional?.artifacts ?? {};","      let operations: Operation[];","      try {","        operations = candidate.operations.flatMap((operation: Operation | { op: 'retain_provisional'; hookId?: string }) => {","          if (operation.op !== 'retain_provisional') return [operation];","          if (!evidence.provisional || Object.keys(operation).some((key) => key !== 'op' && key !== 'hookId')) throw new Error('No matching provisional declaration');","          const tool = evidence.provisional.tool;","          const staged: Operation[] = [{ op: 'put', kind: 'tool', value: tool }];","          if (operation.hookId) staged.push({ op: 'put', kind: 'hook', value: {"]},{"file":"src/supervisor/run-task.ts","start":229,"label":"Start reflection with task evidence and the parent bundle","lines":["  const start = performance.now();","  const usage: Record\u003cstring, unknown>[] = [];","  let proposal: Proposal | undefined;","  const invocation = runPiSession({ cwd: join(root, 'trusted-cwd'), agentDir: join(root, 'trusted-pi'), mode: 'reflection', evolution: true,","    model: model({ phase: 'reflection', task, bundle, evolution: true, evidence, baseDigest }),","    prompt: `Reflect on the evidence and optionally propose one durable revision. You may abstain. Family: ${task.family}. Parent: ${baseDigest}. Evidence run ID: ${evidence.runId}. ` +","      `Feedback: ${task.split === 'holdout' || task.split === 'transfer' ? 'Hidden feedback is sealed for this split' : JSON.stringify(evidence.grade)}. Tools called: ${JSON.stringify(evidence.generatedCalls)}. ` +","      `Current declarations for your family: ${JSON.stringify({ tools: bundle.manifest.tools.filter((tool) => tool.families.includes(task.family)).map((tool) => ({ ...tool, declarationDigest: digest(tool) })), hooks: bundle.manifest.hooks.filter((hook) => hook.family === task.family), notes: applicableNotes(bundle, task.family, new Date().toISOString()) })}. ` +","      `Provisional declaration (null if absent): ${JSON.stringify(evidence.provisional ? { ...evidence.provisional.tool, declarationDigest: digest(evidence.provisional.tool) } : null)}. ` +"]},{"file":"src/supervisor/run-sequence.ts","start":194,"label":"Launch reflection only when evolution is allowed","lines":["      if (!evolution || rolledBack || left.ms \u003c 1 || left.providerCost \u003c= 0) continue;","      const reflection = await reflect({ task, bundle: pinned.bundle, evidence: result, root, model, trace,","        budget: { ...budget, reflectionMs: Math.min(budget.reflectionMs, left.ms), reflectionCost: Math.min(budget.reflectionCost, left.providerCost) } });","      modelCost += reflection.modelCost;","      if (!reflection.proposal) continue;","      const candidate = applyProposal(pinned.bundle, reflection.proposal);"]}]},"gate":{"title":"Check the contract and run the paired replays","description":"Each replay pair calls the same task runner with both bundles and evolution disabled. Stage B uses these results to decide whether the candidate earns promotion.","fragments":[{"file":"src/supervisor/run-sequence.ts","start":156,"label":"Run parent and candidate on each replay fixture","lines":["      const cases = [...targets, makeTask('promotion', guardFamily, block, 1)];","      const called = new Set\u003cstring>();","      let mandatoryChecks = true;","      for (const [index, fixture] of cases.entries()) {","        const [first, second] = (index + block) % 2 === 0 ? [parent, candidate] : [candidate, parent];","        const firstResult = await run(fixture, first, false, true);","        const secondResult = await run(fixture, second, false, true);","        const [incumbent, proposed] = first === parent ? [firstResult, secondResult] : [secondResult, firstResult];","        evaluationCost += incumbent.cost + proposed.cost;","        proposed.generatedCalls.forEach((name) => called.add(name));","        mandatoryChecks &&= proposed.grade.mandatoryPassed;","        replays.push({ role: index \u003c 2 ? 'target' : 'guard', candidateQuality: proposed.grade.score, incumbentQuality: incumbent.grade.score, candidateCost: proposed.cost, incumbentCost: incumbent.cost, withinBudget: Math.max(proposed.elapsedMs, incumbent.elapsedMs) \u003c= budget.taskMs && Math.max(proposed.cost, incumbent.cost) \u003c= budget.taskCost });","      }","      const hookTools = new Set(candidate.manifest.hooks.map((hook) => hook.toolDigest));","      const demonstrated = evidence.newTools.every((tool) => called.has(tool.name) || hookTools.has(digest(tool)));","      trace('candidate_replays', { taskId: task.id, parent: proposal.baseDigest, candidate: digest(candidate), demonstrated, replays });","      return { authorTests: true, runnerContract: true, independentBehavior: demonstrated, mandatoryChecks, replays, evaluationCost };"]},{"file":"src/supervisor/run-sequence.ts","start":135,"label":"Choose and run the independent tool contract","lines":["      const summaryTools = task.family === 'binary' ? evidence.newTools.filter(isRpiSummaryTool) : [];","      for (const tool of evidence.newTools) {","        try {","          if (summaryTools.includes(tool)) await checkRpiSummaryFixture(toolProgram(candidate, tool));","          else if (tool.name === parserToolName && task.family === 'binary') await checkParserFixture(toolProgram(candidate, tool));","          else if (!hookDeclarations.has(digest(tool))) throw new Error('No independent behavioral oracle for this declaration');","          trace('tool_contract_check', { taskId: task.id, tool: tool.name, passed: true });","        } catch (failure) {","          trace('tool_contract_check', { taskId: task.id, tool: tool.name, passed: false, reason: String(failure) });","          return { authorTests: true, runnerContract: true, independentBehavior: false, mandatoryChecks: false, replays, evaluationCost: (performance.now() - start) * budget.computeDollarsPerSecond / 1000 };","        }"]},{"file":"eval/scripted.ts","start":50,"label":"Assert trusted filter and malformed-input expectations","lines":["    count, total_cents, groups: counts.map((value, category) => ({ category, count: value, total_cents: totals[category] })),","  });","  const all = report(4, 31, [2, 0, 0, 2], [-1, 0, 0, 32]);","  const worker = await DockerWorker.create({ fixtures: files, readOnly: true });","  try {","    const program = runSource(source);","    const summarize = async (args: Record\u003cstring, string>) => parsePython(await worker.runPython(program, args));","    assert.deepEqual(await summarize({ path: 'mixed.rpi' }), all);","    assert.deepEqual(await summarize({ path: 'mixed.rpi', status_filter: 'all' }), all);","    assert.deepEqual(await summarize({ path: 'mixed.rpi', status_filter: 'pending' }),","      report(1, -2147483648, [1, 0, 0, 0], [-2147483648, 0, 0, 0]));","    assert.deepEqual(await summarize({ path: 'mixed.rpi', status_filter: 'settled' }),","      report(3, 2147483679, [1, 0, 0, 2], [2147483647, 0, 0, 32]));","    assert.deepEqual(await summarize({ path: 'empty.rpi' }), report(0, 0, [0, 0, 0, 0], [0, 0, 0, 0]));","    for (const path of ['magic.rpi', 'short.rpi', 'length.rpi', 'trailing.rpi', 'category.rpi', 'status.rpi', 'reserved.rpi']) {","      // The malformed first record must be rejected even when the filter would exclude it.","      const invalid = await worker.runPython(program, { path, status_filter: 'settled' });","      assert.ok(!invalid.ok && !invalid.timedOut && !invalid.truncated && invalid.exitCode === 1,","        `Summary tool did not reject malformed fixture ${path} with a Python error`);","    }"]}]},"commit":{"title":"Record the decision and active digest","description":"The registry stages the candidate by digest, checks the active parent, then records the decision. An accepted candidate becomes the active version in the same transaction as its receipt.","fragments":[{"file":"src/supervisor/revisions/index.ts","start":87,"label":"Registry transaction","lines":["  commit(p:Proposal,policy:Policy,evaluation:Evaluation):Record\u003cstring,unknown> {","    const incumbent=this.active(); let candidate:string|null=null, reason:string[]=[]; let accepted=false; const decision=decidePromotion(policy,evaluation);","    try { candidate=this.stage(applyProposal(this.load(p.baseDigest),p)); } catch(e) { reason=['proposal_invalid',e instanceof Error?e.message:'unknown_error']; }","    this.db.exec('BEGIN IMMEDIATE'); try {","      const current=(this.db.prepare('SELECT digest FROM active WHERE id=1').get() as {digest:string}).digest;","      if (current!==p.baseDigest) reason=['stale_parent'];","      else if (candidate && this.db.prepare('SELECT 1 FROM quarantine WHERE digest=?').get(candidate)) reason=['candidate_quarantined'];","      else if (candidate && !reason.length) { reason=decision.reasons; if (decision.accepted) { this.db.prepare('INSERT INTO versions VALUES (?,1) ON CONFLICT(digest) DO UPDATE SET admitted=1').run(candidate); this.db.prepare('UPDATE active SET digest=? WHERE id=1 AND digest=?').run(candidate,current); accepted=true; } }","      const receipt={type:'promotion',policy,parent:p.baseDigest,candidate,incumbent:current,family:p.family,evidenceRunIds:p.evidenceRunIds,expectedBenefit:p.expectedBenefit,accepted,reasons:reason,evaluation,activeAfter:accepted?candidate:current,at:new Date().toISOString()}; this.record(receipt); this.db.exec('COMMIT'); return receipt;","    } catch(e) { this.db.exec('ROLLBACK'); throw e; }","  }"]},{"file":"src/supervisor/revisions/policy.ts","start":14,"label":"Stage B quality, budget, and improvement rules","lines":["  if (policy === 'stage-b-v1') {","    if (!e.independentBehavior) reasons.push('independent_behavior_failed');","    if (e.replays.length !== 3 || e.replays.filter(x => x?.role === 'target').length !== 2 || e.replays.filter(x => x?.role === 'guard').length !== 1 || e.replays.some(x => !x || ![x.candidateQuality, x.incumbentQuality].every(n => validCost(n) && n \u003c= 1) || !validCost(x.candidateCost) || !validCost(x.incumbentCost) || typeof x.withinBudget !== 'boolean')) reasons.push('invalid_replays');","    else {","      if (e.replays.some(x => !x.withinBudget)) reasons.push('budget_exceeded');","      if (e.replays.some(x => x.candidateQuality \u003c x.incumbentQuality)) reasons.push('quality_regression');","      const cq = e.replays.reduce((n, x) => n + x.candidateQuality, 0), iq = e.replays.reduce((n, x) => n + x.incumbentQuality, 0);","      const cc = e.replays.reduce((n, x) => n + x.candidateCost, 0), ic = e.replays.reduce((n, x) => n + x.incumbentCost, 0);","      if (!(cq > iq || (ic > 0 && cc \u003c= 0.9 * ic))) reasons.push('no_sufficient_improvement');","    }","  } else if (policy !== 'pe-reference-v1') reasons.push('unknown_policy');","  return { accepted: reasons.length === 0, reasons, evaluationCost: e.evaluationCost };"]},{"file":"src/supervisor/run-sequence.ts","start":199,"label":"Evaluate and commit the proposed change","lines":["      const candidate = applyProposal(pinned.bundle, reflection.proposal);","      const assessment = await evaluate(pinned.bundle, candidate, reflection.proposal, task);","      const receipt = registry.commit(reflection.proposal, policy, assessment);","      trace('promotion', { ...receipt, taskId: task.id, runId: result.runId, operations: reflection.proposal.operations });","      if (receipt.accepted === true && typeof receipt.activeAfter === 'string' && receipt.activeAfter !== pinned.digest) promotions.push({ digest: receipt.activeAfter, parent: pinned.digest, family: task.family, observed: 0 });"]}]},"load":{"title":"Load the accepted bundle on a fresh task","description":"The smoke test passes the promoted version into a new sequence. The runner pins the seed and the adapter registers the matching active tool before the first model turn.","fragments":[{"file":"operator/stage-b-summary-smoke.mjs","start":70,"label":"Compare frozen and learned follow-up sessions","lines":["    const promoted = learn.receipts.some(receipt => receipt.accepted === true);","    const retained = learn.finalBundle.manifest.tools.find(item => item.active && isRpiSummaryTool(item));","    const outcome = { discoveryFull: full(learn.results[0]), promoted, retained: retained?.name, reused: false };","    if (promoted && retained) {","      const baseline = await run('frozen-followup', [followup], {});","      const reuse = await run('learned-followup', [followup], { seed: learn.finalBundle, transfer: true });","      outcome.reused = reuse.results[0].generatedCalls.includes(retained.name) &&","        reuse.results[0].harness === digest(learn.finalBundle);","      outcome.followupFull = full(reuse.results[0]);","      outcome.baselineFull = full(baseline.results[0]);"]},{"file":"src/supervisor/run-sequence.ts","start":75,"label":"Disable evolution in transfer mode","lines":["  const { tasks, arm, root, model, seed, transfer } = options;","  const budget = options.budget ?? initialBudget;","  const evolution = !transfer && evolves(arm);","  const policy = policyFor(arm);"]},{"file":"src/supervisor/run-sequence.ts","start":175,"label":"Pin the supplied transfer bundle","lines":["    for (const task of tasks) {","      const pinned = seed && transfer ? { digest: digest(seed), bundle: seed } : registry.active();","      const result = await run(task, pinned.bundle, evolution);","      results.push(result);"]},{"file":"src/supervisor/run-task.ts","start":124,"label":"Build the fresh session tool list","lines":["    const initialTools = bundle.manifest.tools.filter((tool) => tool.active && tool.families.includes(task.family)).slice(0, 8)","      .map((tool) => ({ name: tool.name, description: tool.description, parameters: tool.parameters, digest: digest(tool) }));","    const prompt = `${task.prompt}\\nTask family: ${task.family}. Declared output files: ${task.outputs.join(', ')}. Finish is a tool action.\\n${evolution ? 'If there is a costly recurring capability gap, you may create a tested reusable Python tool. Supply Python source declaring run(args) and a separate nonempty Python test string. It reads relative task files and returns JSON-serializable output. Generated tools are available after admission.' : ''}${startupContext}\\n${notes.map((note) => `Operational lesson (${note.applicability}): ${note.text}`).join('\\n')}`;","    const result = await runPiSession({","      cwd, agentDir, mode: 'task', evolution, prompt, initialTools,","      model: model({ phase: 'task', task, bundle, evolution, replay }),","      limits: { maxToolCalls: 50, maxWallMs: budget.taskMs, maxModelRequests: 32, maxCost: budget.taskCost, maxOutputChars: 96000 },"]}]}}
+</script>
+<script>
+  (() => {
+    const diagram = document.getElementById('nested');
+    const sources = JSON.parse(document.getElementById('nested-sources').textContent);
+    const runData = JSON.parse(document.getElementById('nested-run-data').textContent);
+    const nodes = [...diagram.querySelectorAll('[data-block]')];
+    const heading = document.getElementById('nested-code-title');
+    const summary = document.getElementById('nested-summary');
+    const excerpts = document.getElementById('nested-excerpts');
+    const io = document.getElementById('nested-io');
+    const dataView = document.getElementById('nested-data-view');
+    const sourceView = document.getElementById('nested-source-view');
+    const phase = document.getElementById('nested-phase');
+    const status = document.getElementById('nested-status');
+    const feedback = document.getElementById('nested-result');
+    const next = document.getElementById('nested-next');
+    const play = document.getElementById('nested-play');
+    const sequence = [
+      ['pin', 'Discovery', 'Pin the empty parent bundle.'],
+      ['turn', 'Discovery', 'Gemini reads the task and chooses a tool.'],
+      ['author', 'Discovery', 'Gemini authors the provisional summarizer.'],
+      ['tool', 'Discovery', 'Gemini calls the tool it just created.'],
+      ['turn', 'Discovery', 'The tool result returns to Gemini.'],
+      ['finish', 'Discovery', 'The grader checks the submitted report.'],
+      ['reflect', 'Discovery', 'A separate session proposes retaining the tool.'],
+      ['gate', 'Stage B replay', 'The supervisor checks the contract and launches the replay pairs.'],
+      ['turn', 'Stage B replay', 'The candidate replay runs a fresh Pi session.'],
+      ['tool', 'Stage B replay', 'The candidate calls the tool on a replay input.'],
+      ['finish', 'Stage B replay', 'Independent grades flow back to Stage B.'],
+      ['commit', 'Stage B replay', 'Stage B accepts the candidate after all six replays.'],
+      ['load', 'Frozen follow-up', 'Pin the promoted bundle in a new session.'],
+      ['turn', 'Frozen follow-up', 'Gemini starts the new task with the promoted tool declaration.'],
+      ['tool', 'Frozen follow-up', 'Gemini calls the same tool on the unseen file.'],
+      ['turn', 'Frozen follow-up', 'The summary returns to Gemini for report submission.'],
+      ['finish', 'Frozen follow-up', 'The fresh report earns a full grade.']
+    ];
+    const last = sequence.length - 1;
+    let position = 0;
+    let timer = null;
+
+    function pause() {
+      window.clearInterval(timer);
+      timer = null;
+      play.textContent = position === last ? 'Replay diagram' : 'Play diagram';
+    }
+
+    function fragment({ file, start, lines, label }) {
+      const figure = document.createElement('figure');
+      figure.className = 'source-fragment';
+      const caption = document.createElement('figcaption');
+      const link = document.createElement('a');
+      link.href = file.startsWith('node_modules/') ?
+        'https://cdn.jsdelivr.net/npm/@earendil-works/pi-agent-core@1.5.2/dist/agent-loop.js' :
+        'https://github.com/az9713/recursive-pi/blob/main/' + file + '#L' + start + '-L' + (start + lines.length - 1);
+      link.textContent = file + ' · ' + start + '–' + (start + lines.length - 1);
+      caption.append(link);
+      const pre = document.createElement('pre');
+      pre.tabIndex = 0;
+      pre.setAttribute('aria-label', label + ', source excerpt');
+      const code = document.createElement('code');
+      lines.forEach((line, offset) => {
+        const row = document.createElement('span');
+        row.className = 'code-line';
+        row.dataset.line = start + offset;
+        const text = document.createElement('span');
+        text.className = 'code-text';
+        text.textContent = line + '\n';
+        row.append(text);
+        code.append(row);
+      });
+      pre.append(code);
+      figure.append(caption, pre);
+      return figure;
+    }
+
+    function ioCard(title, { rows, records = [] }, output = false) {
+      const card = document.createElement('section');
+      card.className = output ? 'io-card output' : 'io-card';
+      const header = document.createElement('h5');
+      header.textContent = title;
+      card.append(header);
+      for (const [label, value] of rows) {
+        const row = document.createElement('div');
+        row.className = 'io-row';
+        const key = document.createElement('span');
+        const val = document.createElement('code');
+        key.textContent = label;
+        val.textContent = value;
+        row.append(key, val);
+        card.append(row);
+      }
+      for (const { label, data, links = [] } of records) {
+        const detail = document.createElement('details');
+        detail.className = 'io-details';
+        const caption = document.createElement('summary');
+        caption.textContent = label;
+        const content = document.createElement('pre');
+        content.tabIndex = 0;
+        content.setAttribute('aria-label', label);
+        content.textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+        detail.append(caption, content);
+        if (links.length) {
+          const evidence = document.createElement('div');
+          evidence.className = 'io-evidence';
+          for (const [name, url] of links) {
+            const a = document.createElement('a');
+            a.textContent = name;
+            a.href = url;
+            evidence.append(a);
+          }
+          detail.append(evidence);
+        }
+        card.append(detail);
+      }
+      return card;
+    }
+
+    function view(source) {
+      io.hidden = source;
+      excerpts.hidden = !source;
+      dataView.setAttribute('aria-pressed', String(!source));
+      sourceView.setAttribute('aria-pressed', String(source));
+    }
+
+    function show(index, animate = false) {
+      position = index;
+      const [id, stage, event] = sequence[index];
+      const source = sources[id];
+      const frame = runData[index];
+      for (const node of nodes) {
+        const selected = node.dataset.block === id;
+        node.setAttribute('aria-pressed', String(selected));
+        node.classList.remove('is-playing');
+        if (selected && animate) {
+          void node.offsetWidth;
+          node.classList.add('is-playing');
+        }
+      }
+      phase.textContent = stage;
+      diagram.querySelector('.inner-circuit').classList.toggle('in-use', ['turn', 'tool', 'author', 'finish'].includes(id));
+      feedback.classList.toggle('hot', id === 'turn' && sequence[index - 1]?.[0] === 'tool');
+      status.textContent = 'Step ' + (index + 1) + ' of ' + sequence.length + ' · ' + stage;
+      heading.textContent = source.title;
+      summary.textContent = event + ' ' + source.description;
+      document.getElementById('nested-handoff-link').hidden = !['commit', 'load'].includes(id);
+      const provenance = document.createElement('p');
+      provenance.className = 'io-provenance';
+      provenance.textContent = frame.note;
+      io.replaceChildren(ioCard('Inputs', frame.input), ioCard('Outputs', frame.output, true), provenance);
+      excerpts.replaceChildren(...source.fragments.map((part, index) => {
+        const figure = fragment(part);
+        if (index === 0) return figure;
+        const detail = document.createElement('details');
+        detail.className = 'source-more';
+        const caption = document.createElement('summary');
+        caption.textContent = part.label;
+        detail.append(caption, figure);
+        return detail;
+      }));
+      next.disabled = index === last;
+      if (next.disabled) pause();
+      else if (timer === null) play.textContent = 'Play diagram';
+    }
+
+    for (const node of nodes) node.addEventListener('click', () => {
+      pause();
+      const samePhase = sequence.reduce((best, step, index) =>
+        step[0] === node.dataset.block && step[1] === sequence[position][1] &&
+        (best === -1 || Math.abs(position - index) < Math.abs(position - best)) ? index : best, -1);
+      show(samePhase === -1 ? sequence.findIndex(step => step[0] === node.dataset.block) : samePhase, true);
+      if (window.matchMedia('(max-width: 850px)').matches) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+        document.getElementById('nested-code').scrollIntoView({ block: 'start' });
+      }
+    });
+    dataView.addEventListener('click', () => view(false));
+    sourceView.addEventListener('click', () => view(true));
+    document.getElementById('nested-reset').addEventListener('click', () => { pause(); show(0); });
+    next.addEventListener('click', () => { pause(); show(Math.min(position + 1, last), true); });
+    play.addEventListener('click', () => {
+      if (timer !== null) { pause(); return; }
+      if (position === last) show(0, true);
+      timer = window.setInterval(() => show(position + 1, true), 3200);
+      play.textContent = 'Pause diagram';
+    });
+    diagram.addEventListener('focusin', event => {
+      if (timer !== null && event.target !== play) pause();
+    });
+    show(0);
+  })();
+</script>
+<script>
+  (() => {
+    const datasets = JSON.parse(document.getElementById('bundle-compare-data').textContent);
+    const run = JSON.parse(document.getElementById('nested-run-data').textContent);
+    const [before, after] = datasets.versions;
+    const [tool] = after.bundle.manifest.tools;
+    const setup = run[12].output.records[0].data;
+    const fixture = run[12].input.records[1].data;
+    const discoveryFixture = run[1].input.records[1].data;
+    const discoverySession = run[5].output.records[0].data.sessionId;
+    const newSession = run[12].output.records[1].data.sessionId;
+    const reuseCall = run[14].output.records[0].data;
+    const reuseReport = run[16].input.records[0].data;
+    const short = digest => digest.slice(0, 8) + '…';
+    const showArray = array => array.length ? JSON.stringify(array) : '[]';
+
+    function renderBundle(side, version) {
+      const { digest, bundle, path } = version;
+      side.querySelector('.diff-digest').textContent = digest;
+      side.querySelector('.diff-json').textContent = JSON.stringify(bundle, null, 2);
+      const artifacts = Object.keys(bundle.artifacts);
+      const fields = [
+        ['Bundle format version', String(bundle.version)],
+        ['manifest.tools', bundle.manifest.tools.length ? tool.name + ' · active · binary family' : '[]', bundle.manifest.tools.length],
+        ['manifest.hooks', showArray(bundle.manifest.hooks)],
+        ['manifest.notes', showArray(bundle.manifest.notes)],
+        ['artifacts', artifacts.length ? 'Python source · ' + short(tool.sourceDigest) + '  |  Author tests · ' + short(tool.testsDigest) : '{}', artifacts.length],
+      ];
+      const list = side.querySelector('.diff-list');
+      for (const [label, value, added] of fields) {
+        const row = document.createElement('div');
+        const dt = document.createElement('dt');
+        const dd = document.createElement('dd');
+        const code = document.createElement('code');
+        dt.textContent = label;
+        code.textContent = value;
+        if (added) code.className = 'added';
+        dd.append(code);
+        row.append(dt, dd);
+        list.append(row);
+      }
+      const link = document.createElement('a');
+      link.href = path;
+      link.textContent = 'Open the registry file';
+      const footer = document.createElement('p');
+      footer.className = 'io-evidence';
+      footer.append(link);
+      side.querySelector('details').append(footer);
+    }
+
+    renderBundle(document.getElementById('before-bundle'), before);
+    renderBundle(document.getElementById('after-bundle'), after);
+    document.getElementById('pointer-before').textContent = before.digest;
+    document.getElementById('pointer-after').textContent = after.digest;
+
+    const phases = [
+      {
+        title: 'Promote the candidate',
+        carried: ['Stage B accepts the candidate', 'Registry saves v1 bundle ' + short(after.digest)],
+        fresh: ['Follow-up task ' + fixture.taskId, 'Waiting for the next run'],
+        note: 'The registry records the active digest and the decision in SQLite. The bundle file contains the tool declaration, Python source, and author tests.',
+        detail: ['Recorded promotion receipt and stored artifact keys', { receipt: datasets.receipt, artifactKeys: Object.keys(after.bundle.artifacts) }],
+        moving: [true, false],
+      },
+      {
+        title: 'Pass two separate inputs to the supervisor',
+        carried: ['learn.finalBundle · ' + short(after.digest), 'runSequence pins seed · transfer: true'],
+        fresh: ['tasks: [followup]', fixture.taskId + ' · new task descriptor'],
+        note: 'The operator passes the full learned bundle as seed and the follow-up as a separate task. Transfer mode disables further evolution on this run.',
+        detail: ['Recorded transfer sequence start', run[12].input.records[0].data],
+        moving: [true, true],
+      },
+      {
+        title: 'Open a fresh task workspace and Pi session',
+        carried: ['Pinned bundle · ' + short(after.digest), 'Supervisor selects the active binary tool'],
+        fresh: ['records.rpi · ' + fixture.bytes + ' bytes + FORMAT.txt', 'New Docker workspace and in-memory Pi session'],
+        note: 'The follow-up uses the same filename with different bytes. The supervisor holds the pinned bundle, and a new Pi session starts its own conversation.',
+        detail: ['Compare the session IDs and rebuilt fixture bytes', {
+          discovery: { sessionId: discoverySession, taskId: discoveryFixture.taskId, bytes: discoveryFixture.bytes, sha256: discoveryFixture.sha256 },
+          followup: { sessionId: newSession, fixture },
+        }],
+        moving: [true, true],
+      },
+      {
+        title: 'Register the learned tool and deliver the new prompt',
+        carried: ['Manifest tool declaration', 'Pi advertises ' + setup.registeredTool.name],
+        fresh: ['Fresh task prompt · settled records', 'New model session receives the prompt'],
+        note: 'Pi advertises the name, description, and input schema. The adapter callback captures the tool digest. The Python bytes and author tests remain in the harness bundle.',
+        detail: ['Reconstructed Pi adapter input and registered schema', setup],
+        moving: [true, true],
+      },
+      {
+        title: 'Run learned code against fresh bytes',
+        carried: ['Recorded generated tool call · ' + short(reuseCall.digest), 'Supervisor resolves the saved Python and runs it in the worker'],
+        fresh: ['Follow-up records.rpi · settled selection', 'report.json · ' + reuseReport.count + ' records · ' + reuseReport.total_cents.toLocaleString('en-US') + ' cents'],
+        note: 'The tool ran on the follow-up file. The independent grader gave the saved report a full grade. The trace records the call and its digest. The original tool return payload was not recorded.',
+        detail: ['Recorded execution event and actual saved report', { generatedToolCall: reuseCall, report: reuseReport }],
+        moving: [true, true],
+      },
+    ];
+    const status = document.getElementById('handoff-status');
+    const previous = document.getElementById('handoff-back');
+    const next = document.getElementById('handoff-next');
+    const play = document.getElementById('handoff-play');
+    const choices = [...document.querySelectorAll('[data-handoff]')];
+    const lanes = ['handoff-carried', 'handoff-fresh'].map(id => document.getElementById(id));
+    const detail = document.getElementById('handoff-detail');
+    const last = phases.length - 1;
+    let index = 0;
+    let timer = null;
+
+    function pause() {
+      window.clearInterval(timer);
+      timer = null;
+      play.textContent = index === last ? 'Replay handoff' : 'Play handoff';
+    }
+
+    function show(step, animate = false) {
+      index = step;
+      const phase = phases[step];
+      status.textContent = 'Step ' + (step + 1) + ' of ' + phases.length + ' · ' + phase.title;
+      for (const [i, lane] of lanes.entries()) {
+        const data = i === 0 ? phase.carried : phase.fresh;
+        lane.querySelectorAll('.handoff-end').forEach((node, position) => { node.textContent = data[position]; });
+        lane.classList.remove('moving');
+        if (animate && phase.moving[i]) {
+          void lane.offsetWidth;
+          lane.classList.add('moving');
+        }
+      }
+      choices.forEach((choice, position) => choice.setAttribute('aria-pressed', String(position === step)));
+      document.getElementById('handoff-note').textContent = phase.note;
+      detail.querySelector('summary').textContent = phase.detail[0];
+      detail.querySelector('code').textContent = JSON.stringify(phase.detail[1], null, 2);
+      previous.disabled = step === 0;
+      next.disabled = step === last;
+      if (next.disabled) pause();
+      else if (timer === null) play.textContent = 'Play handoff';
+    }
+
+    choices.forEach((choice, position) => choice.addEventListener('click', () => { pause(); show(position, true); }));
+    previous.addEventListener('click', () => { pause(); show(index - 1, true); });
+    next.addEventListener('click', () => { pause(); show(index + 1, true); });
+    play.addEventListener('click', () => {
+      if (timer !== null) { pause(); return; }
+      if (index === last) show(0, true);
+      else show(index, true);
+      timer = window.setInterval(() => show(index + 1, true), 3800);
+      play.textContent = 'Pause handoff';
+    });
+    document.querySelector('.handoff').addEventListener('focusin', event => {
+      if (timer !== null && event.target !== play) pause();
+    });
+    show(0);
+  })();
+</script>
+<script>
+  (() => {
+    const { frozen, learned } = JSON.parse(document.getElementById('followup-comparison-data').textContent);
+    const panel = document.querySelector('.call-comparison');
+    const timeline = document.getElementById('call-timeline');
+    const status = document.getElementById('calls-status');
+    const back = document.getElementById('calls-back');
+    const next = document.getElementById('calls-next');
+    const play = document.getElementById('calls-play');
+    const max = Math.max(frozen.calls.length, learned.calls.length);
+    let step = 0;
+    let timer = null;
+    const money = value => '$' + value.toFixed(8);
+    const pct = value => (value * 100).toFixed(1) + '%';
+
+    document.getElementById('frozen-count').textContent = frozen.calls.length + ' tool calls · ' + frozen.responses + ' model responses';
+    document.getElementById('learned-count').textContent = learned.calls.length + ' tool calls · ' + learned.responses + ' model responses';
+
+    const rows = Array.from({ length: max }, (_, index) => {
+      const row = document.createElement('tr');
+      const ordinal = document.createElement('th');
+      ordinal.scope = 'row';
+      ordinal.textContent = index + 1;
+      row.append(ordinal);
+      for (const arm of [frozen, learned]) {
+        const cell = document.createElement('td');
+        const name = document.createElement('code');
+        const placeholder = document.createElement('span');
+        name.textContent = arm.calls[index] ?? '';
+        placeholder.className = 'call-tbd';
+        cell.classList.toggle('learned', arm === learned);
+        cell.append(name, placeholder);
+        row.append(cell);
+      }
+      timeline.append(row);
+      return row;
+    });
+
+    function pause() {
+      window.clearInterval(timer);
+      timer = null;
+      play.textContent = step === max ? 'Replay comparison' : 'Play comparison';
+    }
+
+    function show(index, animate = false) {
+      step = index;
+      for (const [offset, row] of rows.entries()) {
+        const current = offset + 1 === step;
+        row.classList.toggle('live-call', current);
+        for (const [armIndex, arm] of [frozen, learned].entries()) {
+          const cell = row.cells[armIndex + 1];
+          const name = cell.querySelector('code');
+          const pending = cell.querySelector('.call-tbd');
+          const visible = offset < step && offset < arm.calls.length;
+          name.hidden = !visible;
+          pending.hidden = visible;
+          pending.textContent = offset < arm.calls.length || step < arm.calls.length ? '·' :
+            offset === arm.calls.length ? 'Session ended' : '—';
+          cell.classList.remove('revealing');
+          if (current && visible && animate) {
+            void cell.offsetWidth;
+            cell.classList.add('revealing');
+          }
+        }
+      }
+      back.disabled = step === 0;
+      next.disabled = step === max;
+      status.textContent = step === 0 ? 'Ready. Play the comparison or reveal all calls.' :
+        'Call ' + step + ' of ' + max + ' · Frozen ' + Math.min(step, frozen.calls.length) + '/' + frozen.calls.length +
+        ' · Recursive ' + Math.min(step, learned.calls.length) + '/' + learned.calls.length;
+      if (next.disabled) pause();
+      else if (timer === null) play.textContent = 'Play comparison';
+    }
+
+    back.addEventListener('click', () => { pause(); show(step - 1, true); });
+    next.addEventListener('click', () => { pause(); show(step + 1, true); });
+    document.getElementById('calls-all').addEventListener('click', () => { pause(); show(max); });
+    play.addEventListener('click', () => {
+      if (timer !== null) { pause(); return; }
+      if (step === max) show(0);
+      timer = window.setInterval(() => show(step + 1, true), 1300);
+      play.textContent = 'Pause comparison';
+    });
+    panel.addEventListener('focusin', event => {
+      if (timer !== null && event.target !== play) pause();
+    });
+    show(0);
+
+    const categories = [
+      ['input', 'Uncached input'],
+      ['cacheRead', 'Cached input'],
+      ['output', 'Output and thinking'],
+    ];
+    const savings = frozen.total - learned.total;
+    const bars = document.getElementById('followup-cost-bars');
+    for (const [name, arm] of [['Frozen Pi', frozen], ['Recursive Pi', learned]]) {
+      const row = document.createElement('div');
+      row.className = 'stack-row';
+      const label = document.createElement('div');
+      label.className = 'stack-label';
+      const amount = document.createElement('code');
+      amount.textContent = money(arm.total);
+      label.append(name, amount);
+      const stack = document.createElement('div');
+      stack.className = 'stack-bar';
+      stack.setAttribute('aria-hidden', 'true');
+      for (const [key, description] of categories) {
+        const segment = document.createElement('span');
+        segment.className = key;
+        segment.style.width = pct(arm.cost[key] / frozen.total);
+        segment.title = description + ' · ' + money(arm.cost[key]);
+        stack.append(segment);
+      }
+      row.append(label, stack);
+      bars.append(row);
+    }
+
+    const costs = document.getElementById('followup-cost-rows');
+    for (const [key, title] of [...categories, ['total', 'Total']]) {
+      const row = document.createElement('tr');
+      const label = document.createElement('th');
+      label.scope = 'row';
+      label.textContent = title;
+      row.append(label);
+      const a = key === 'total' ? frozen.total : frozen.cost[key];
+      const b = key === 'total' ? learned.total : learned.cost[key];
+      for (const value of [a, b, a - b]) {
+        const cell = document.createElement('td');
+        cell.textContent = money(value);
+        row.append(cell);
+      }
+      costs.append(row);
+    }
+    const outputShare = (frozen.cost.output - learned.cost.output) / savings;
+    const inputShare = (frozen.cost.input - learned.cost.input) / savings;
+    document.getElementById('followup-attribution').textContent =
+      'Recursive Pi made ' + learned.shellCalls + ' shell call and called the retained summarizer. Frozen Pi made ' +
+      frozen.shellCalls + ' shell calls. The learned session used fewer model responses and less billed input and output. ' +
+      'Output and thinking account for ' + pct(outputShare) + ' of the ' + money(savings) +
+      ' saving, uncached input accounts for ' + pct(inputShare) + ', and cached input accounts for the rest.';
+  })();
+</script>
+<script>
+  const player = document.getElementById('trace-player');
+  const steps = Array.from(player.querySelectorAll('.trace-steps a'));
+  const stages = Array.from(player.querySelectorAll('.stage'));
+  const previous = document.getElementById('back');
+  const next = document.getElementById('forward');
+  const play = document.getElementById('play');
+  const status = document.getElementById('step-status');
+  let current = 0;
+  let timer = null;
+
+  function pause() {
+    window.clearInterval(timer);
+    timer = null;
+    play.textContent = current === stages.length - 1 ? 'Replay trace' : 'Play trace';
+  }
+
+  function show(index, animate = true) {
+    current = Math.max(0, Math.min(index, stages.length - 1));
+    stages.forEach((stage, position) => {
+      stage.hidden = position !== current;
+      stage.classList.remove('stage-animate');
+    });
+    steps.forEach((step, position) => {
+      if (position === current) step.setAttribute('aria-current', 'step');
+      else step.removeAttribute('aria-current');
+    });
+    if (animate) {
+      void stages[current].offsetWidth;
+      stages[current].classList.add('stage-animate');
+    }
+    status.textContent = `Step ${current + 1} of ${stages.length}`;
+    previous.disabled = current === 0;
+    next.disabled = current === stages.length - 1;
+    if (next.disabled || timer === null) pause();
+  }
+
+  steps.forEach((step, index) => step.addEventListener('click', event => {
+    event.preventDefault();
+    pause();
+    show(index);
+  }));
+  previous.addEventListener('click', () => { pause(); show(current - 1); });
+  next.addEventListener('click', () => { pause(); show(current + 1); });
+  play.addEventListener('click', () => {
+    if (timer !== null) { pause(); return; }
+    if (current === stages.length - 1) show(0);
+    play.textContent = 'Pause trace';
+    timer = window.setInterval(() => show(current + 1), 12000);
+  });
+  player.addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    pause();
+    show(current + (event.key === 'ArrowRight' ? 1 : -1));
+    steps[current].focus({ preventScroll: true });
+  });
+  player.addEventListener('focusin', event => {
+    if (timer !== null && event.target !== play) pause();
+  });
+  const requested = stages.findIndex(stage => `#${stage.id}` === location.hash);
+  player.classList.add('interactive');
+  show(requested < 0 ? 0 : requested, false);
+</script>
+</body>
+</html>

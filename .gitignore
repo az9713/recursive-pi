@@ -1,0 +1,17 @@
+node_modules/
+.recursive-pi/
+**/__pycache__/
+.env
+.env.*
+*.pem
+*.key
+auth.json
+
+# Local research notes and unpublished material
+/EVIDENCE.md
+/QWEN_PILOT_REPORT.md
+/TRANSFER_EXPERIMENT_PROTOCOL.md
+/README.txt
+/gpt6_summary.txt
+/transcript.txt
+/outer-loop-task-loop.png

@@ -1,0 +1,15 @@
+{
+  "discoveryFull": true,
+  "promoted": true,
+  "retained": "summarize_rpi1_records",
+  "reused": true,
+  "followupFull": true,
+  "baselineFull": true,
+  "baselineUsd": 0.030675149999999998,
+  "learnedUsd": 0.01453605,
+  "passed": true,
+  "priorUsd": 1.8053510250000004,
+  "newUsd": 0.2919543,
+  "totalRecordedUsd": 2.0973053250000007,
+  "unknownUsage": 0
+}

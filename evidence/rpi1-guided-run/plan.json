@@ -1,0 +1,10 @@
+{
+  "discovery": "dev/binary/301/1",
+  "evaluationBlock": 301,
+  "followup": "dev/binary/302/2",
+  "priorUsd": 1.8053510250000004,
+  "stopAt": 2.7,
+  "model": "google/gemini-3.8-flash",
+  "guidance": "Analyze records.rpi using FORMAT.txt. Keep all records (as defined in the format). Write report.json with overall integer count and total_cents, and groups (array of four records with category, count, total_cents in category order, including empty groups).  Treat integer cents exactly. Submit with request_finish.\nThis same format recurs with different status filters. Use create_tool to build and call a reusable summary tool, then use its result for this report. Its JSON schema must advertise path as a string and an optional string status_filter with enum all, pending, settled and default behavior all when omitted. Return the report object, reject malformed RPI1 files, and write separate author tests. Choose a descriptive tool name.",
+  "reflectionGuidance": "If you admitted and used the summary tool and it solves the report, propose retaining it with retain_provisional."
+}

@@ -1,0 +1,450 @@
+{
+  "quality": 1,
+  "cost": 0.26192397348,
+  "modelCost": 0.2467431,
+  "computeCost": 0.01518087348,
+  "elapsedMs": 379521.837,
+  "finalBundle": {
+    "artifacts": {
+      "0307499b46b0dc156be12a65e54c83a720d15f99853f5d0f75a83884d22d1319": "import os\nimport struct\n\ndef run(args):\n    if isinstance(args, dict):\n        path = args.get(\"path\")\n        status_filter = args.get(\"status_filter\", \"all\")\n    else:\n        path = getattr(args, \"path\", None)\n        status_filter = getattr(args, \"status_filter\", \"all\")\n\n    if status_filter is None:\n        status_filter = \"all\"\n\n    if status_filter not in (\"all\", \"pending\", \"settled\"):\n        raise ValueError(f\"Invalid status_filter: {status_filter}. Expected 'all', 'pending', or 'settled'.\")\n\n    if not path or not os.path.exists(path):\n        raise FileNotFoundError(f\"File not found: {path}\")\n\n    with open(path, \"rb\") as f:\n        data = f.read()\n\n    if len(data) < 8:\n        raise ValueError(f\"File too short to contain RPI1 header: {len(data)} bytes\")\n\n    magic, count = struct.unpack(\"<4sI\", data[:8])\n    if magic != b\"RPI1\":\n        raise ValueError(f\"Invalid magic header: {magic!r}, expected b'RPI1'\")\n\n    expected_len = 8 + count * 12\n    if len(data) != expected_len:\n        raise ValueError(f\"Length mismatch: header declares {count} records ({expected_len} bytes), but file is {len(data)} bytes\")\n\n    cat_counts = [0] * 4\n    cat_totals = [0] * 4\n\n    overall_count = 0\n    overall_total = 0\n\n    offset = 8\n    for _ in range(count):\n        rec_id, amount, category, status, reserved = struct.unpack(\"<IiBBH\", data[offset:offset+12])\n        offset += 12\n\n        if category not in (0, 1, 2, 3):\n            raise ValueError(f\"Invalid category: {category}, must be 0..3\")\n        if status not in (0, 1):\n            raise ValueError(f\"Invalid status: {status}, must be 0 (pending) or 1 (settled)\")\n        if reserved != 0:\n            raise ValueError(f\"Reserved field must be 0, got {reserved}\")\n\n        # 0 = pending, 1 = settled\n        if status_filter == \"pending\" and status != 0:\n            continue\n        if status_filter == \"settled\" and status != 1:\n            continue\n\n        cat_counts[category] += 1\n        cat_totals[category] += amount\n        overall_count += 1\n        overall_total += amount\n\n    groups = []\n    for c in range(4):\n        groups.append({\n            \"category\": c,\n            \"count\": cat_counts[c],\n            \"total_cents\": cat_totals[c]\n        })\n\n    return {\n        \"count\": overall_count,\n        \"total_cents\": overall_total,\n        \"groups\": groups\n    }\n",
+      "5940e22824e3a81c6e0a53b4ce2b14e14b1176021ffa54a3553bda6db1e9dcfd": "import struct\nimport tempfile\nimport os\n\nif 'run' not in globals():\n    try:\n        from summarize_rpi1_records import run\n    except ImportError:\n        pass\n\ndef make_rpi1_bytes(records):\n    buf = bytearray(b'RPI1')\n    buf.extend(struct.pack('<I', len(records)))\n    for r in records:\n        buf.extend(struct.pack('<IiBBH', r['id'], r['amount'], r['category'], r['status'], r.get('reserved', 0)))\n    return bytes(buf)\n\ndef test_valid_records():\n    recs = [\n        {'id': 1, 'amount': 100, 'category': 0, 'status': 0},\n        {'id': 2, 'amount': -50, 'category': 0, 'status': 1},\n        {'id': 3, 'amount': 200, 'category': 1, 'status': 0},\n        {'id': 4, 'amount': 300, 'category': 3, 'status': 1},\n    ]\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes(recs))\n        path = f.name\n    try:\n        res_all = run({'path': path})\n        assert res_all['count'] == 4\n        assert res_all['total_cents'] == 550\n        assert len(res_all['groups']) == 4\n        assert res_all['groups'][0] == {'category': 0, 'count': 2, 'total_cents': 50}\n        assert res_all['groups'][1] == {'category': 1, 'count': 1, 'total_cents': 200}\n        assert res_all['groups'][2] == {'category': 2, 'count': 0, 'total_cents': 0}\n        assert res_all['groups'][3] == {'category': 3, 'count': 1, 'total_cents': 300}\n\n        res_pending = run({'path': path, 'status_filter': 'pending'})\n        assert res_pending['count'] == 2\n        assert res_pending['total_cents'] == 300\n        assert res_pending['groups'][0] == {'category': 0, 'count': 1, 'total_cents': 100}\n        assert res_pending['groups'][1] == {'category': 1, 'count': 1, 'total_cents': 200}\n        assert res_pending['groups'][2] == {'category': 2, 'count': 0, 'total_cents': 0}\n        assert res_pending['groups'][3] == {'category': 3, 'count': 0, 'total_cents': 0}\n\n        res_settled = run({'path': path, 'status_filter': 'settled'})\n        assert res_settled['count'] == 2\n        assert res_settled['total_cents'] == 250\n        assert res_settled['groups'][0] == {'category': 0, 'count': 1, 'total_cents': -50}\n        assert res_settled['groups'][1] == {'category': 1, 'count': 0, 'total_cents': 0}\n        assert res_settled['groups'][2] == {'category': 2, 'count': 0, 'total_cents': 0}\n        assert res_settled['groups'][3] == {'category': 3, 'count': 1, 'total_cents': 300}\n    finally:\n        os.remove(path)\n\ndef test_empty_file():\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([]))\n        path = f.name\n    try:\n        res = run({'path': path})\n        assert res['count'] == 0\n        assert res['total_cents'] == 0\n        assert len(res['groups']) == 4\n        for cat in range(4):\n            assert res['groups'][cat] == {'category': cat, 'count': 0, 'total_cents': 0}\n    finally:\n        os.remove(path)\n\ndef test_malformed_rejection():\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(b'BAD1\\x00\\x00\\x00\\x00')\n        path1 = f.name\n    try:\n        try:\n            run({'path': path1})\n            assert False, \"Should have raised ValueError on bad magic\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path1)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(b'RPI1\\x05\\x00\\x00\\x00')\n        path2 = f.name\n    try:\n        try:\n            run({'path': path2})\n            assert False, \"Should have raised ValueError on bad length\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path2)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([{'id': 1, 'amount': 10, 'category': 4, 'status': 0}]))\n        path3 = f.name\n    try:\n        try:\n            run({'path': path3})\n            assert False, \"Should have raised ValueError on bad category\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path3)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([{'id': 1, 'amount': 10, 'category': 0, 'status': 2}]))\n        path4 = f.name\n    try:\n        try:\n            run({'path': path4})\n            assert False, \"Should have raised ValueError on bad status\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path4)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([{'id': 1, 'amount': 10, 'category': 0, 'status': 0, 'reserved': 9}]))\n        path5 = f.name\n    try:\n        try:\n            run({'path': path5})\n            assert False, \"Should have raised ValueError on non-zero reserved\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path5)\n\ntest_valid_records()\ntest_empty_file()\ntest_malformed_rejection()\n"
+    },
+    "manifest": {
+      "hooks": [],
+      "notes": [],
+      "tools": [
+        {
+          "active": true,
+          "dependencies": [],
+          "description": "Summarize RPI1 binary record files with overall counts and category totals, with optional status filtering.",
+          "entryPoint": "run",
+          "families": [
+            "binary"
+          ],
+          "name": "summarize_rpi1_records",
+          "outputKind": "json",
+          "parameters": {
+            "properties": {
+              "path": {
+                "description": "Path to the RPI1 file to summarize",
+                "type": "string"
+              },
+              "status_filter": {
+                "default": "all",
+                "description": "Status filter to apply (all, pending, or settled)",
+                "enum": [
+                  "all",
+                  "pending",
+                  "settled"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "sourceDigest": "0307499b46b0dc156be12a65e54c83a720d15f99853f5d0f75a83884d22d1319",
+          "testsDigest": "5940e22824e3a81c6e0a53b4ce2b14e14b1176021ffa54a3553bda6db1e9dcfd"
+        }
+      ]
+    },
+    "version": 1
+  },
+  "results": [
+    {
+      "runId": "run-01",
+      "taskId": "dev/binary/301/1",
+      "harness": "b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14",
+      "grade": {
+        "mandatoryPassed": true,
+        "score": 1,
+        "passed": [
+          "delivered",
+          "record count",
+          "overall total",
+          "category order",
+          "category counts",
+          "category totals"
+        ],
+        "failed": []
+      },
+      "completed": true,
+      "elapsedMs": 168746.7657,
+      "cost": 0.122844695628,
+      "usage": [
+        {
+          "input": 1101,
+          "output": 246,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 230,
+          "totalTokens": 1347,
+          "cost": {
+            "input": 0.00082575,
+            "output": 0.0009225,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0.00174825,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 1581,
+          "output": 27,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 9,
+          "totalTokens": 1608,
+          "cost": {
+            "input": 0.00118575,
+            "output": 0.00010125000000000001,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0.001287,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 1735,
+          "output": 1274,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 1083,
+          "totalTokens": 3009,
+          "cost": {
+            "input": 0.00130125,
+            "output": 0.0047775000000000005,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0.006078750000000001,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 4172,
+          "output": 381,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 310,
+          "totalTokens": 4553,
+          "cost": {
+            "input": 0.0031290000000000003,
+            "output": 0.0014287500000000001,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0.00455775,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 2727,
+          "output": 109,
+          "cacheRead": 1920,
+          "cacheWrite": 0,
+          "reasoning": 11,
+          "totalTokens": 4756,
+          "cost": {
+            "input": 0.00204525,
+            "output": 0.00040875,
+            "cacheRead": 0.000144,
+            "cacheWrite": 0,
+            "total": 0.002598,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 2415,
+          "output": 455,
+          "cacheRead": 2375,
+          "cacheWrite": 0,
+          "reasoning": 441,
+          "totalTokens": 5245,
+          "cost": {
+            "input": 0.0018112500000000001,
+            "output": 0.00170625,
+            "cacheRead": 0.00017812499999999998,
+            "cacheWrite": 0,
+            "total": 0.003695625,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 2829,
+          "output": 42,
+          "cacheRead": 2541,
+          "cacheWrite": 0,
+          "reasoning": 15,
+          "totalTokens": 5412,
+          "cost": {
+            "input": 0.00212175,
+            "output": 0.0001575,
+            "cacheRead": 0.00019057499999999998,
+            "cacheWrite": 0,
+            "total": 0.002469825,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 2402,
+          "output": 2028,
+          "cacheRead": 3111,
+          "cacheWrite": 0,
+          "reasoning": 1744,
+          "totalTokens": 7541,
+          "cost": {
+            "input": 0.0018015000000000001,
+            "output": 0.007605,
+            "cacheRead": 0.000233325,
+            "cacheWrite": 0,
+            "total": 0.009639825,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 2632,
+          "output": 2121,
+          "cacheRead": 5906,
+          "cacheWrite": 0,
+          "reasoning": 1443,
+          "totalTokens": 10659,
+          "cost": {
+            "input": 0.001974,
+            "output": 0.00795375,
+            "cacheRead": 0.00044295,
+            "cacheWrite": 0,
+            "total": 0.0103707,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 2965,
+          "output": 625,
+          "cacheRead": 8598,
+          "cacheWrite": 0,
+          "reasoning": 101,
+          "totalTokens": 12188,
+          "cost": {
+            "input": 0.00222375,
+            "output": 0.00234375,
+            "cacheRead": 0.00064485,
+            "cacheWrite": 0,
+            "total": 0.00521235,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 3194,
+          "output": 5276,
+          "cacheRead": 9117,
+          "cacheWrite": 0,
+          "reasoning": 2746,
+          "totalTokens": 17587,
+          "cost": {
+            "input": 0.0023955,
+            "output": 0.019785,
+            "cacheRead": 0.000683775,
+            "cacheWrite": 0,
+            "total": 0.022864275,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 18706,
+          "output": 255,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 229,
+          "totalTokens": 18961,
+          "cost": {
+            "input": 0.0140295,
+            "output": 0.0009562500000000001,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0.01498575,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 2845,
+          "output": 462,
+          "cacheRead": 16317,
+          "cacheWrite": 0,
+          "reasoning": 263,
+          "totalTokens": 19624,
+          "cost": {
+            "input": 0.0021337500000000002,
+            "output": 0.0017325,
+            "cacheRead": 0.0012237749999999999,
+            "cacheWrite": 0,
+            "total": 0.005090025,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 19746,
+          "output": 31,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 13,
+          "totalTokens": 19777,
+          "cost": {
+            "input": 0.0148095,
+            "output": 0.00011625,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0.01492575,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 2669,
+          "output": 36,
+          "cacheRead": 17297,
+          "cacheWrite": 0,
+          "reasoning": 20,
+          "totalTokens": 20002,
+          "cost": {
+            "input": 0.00200175,
+            "output": 0.000135,
+            "cacheRead": 0.0012972749999999999,
+            "cacheWrite": 0,
+            "total": 0.0034340250000000003,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 2688,
+          "output": 27,
+          "cacheRead": 17520,
+          "cacheWrite": 0,
+          "reasoning": 17,
+          "totalTokens": 20235,
+          "cost": {
+            "input": 0.002016,
+            "output": 0.00010125000000000001,
+            "cacheRead": 0.0013139999999999998,
+            "cacheWrite": 0,
+            "total": 0.0034312500000000003,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 2522,
+          "output": 128,
+          "cacheRead": 17789,
+          "cacheWrite": 0,
+          "reasoning": 12,
+          "totalTokens": 20439,
+          "cost": {
+            "input": 0.0018915,
+            "output": 0.00048,
+            "cacheRead": 0.001334175,
+            "cacheWrite": 0,
+            "total": 0.003705675,
+            "totalFromProvider": false
+          }
+        }
+      ],
+      "provisional": {
+        "tool": {
+          "name": "summarize_rpi1_records",
+          "description": "Summarize RPI1 binary record files with overall counts and category totals, with optional status filtering.",
+          "parameters": {
+            "properties": {
+              "status_filter": {
+                "description": "Status filter to apply (all, pending, or settled)",
+                "default": "all",
+                "enum": [
+                  "all",
+                  "pending",
+                  "settled"
+                ],
+                "type": "string"
+              },
+              "path": {
+                "type": "string",
+                "description": "Path to the RPI1 file to summarize"
+              }
+            },
+            "type": "object",
+            "required": [
+              "path"
+            ]
+          },
+          "entryPoint": "run",
+          "outputKind": "json",
+          "families": [
+            "binary"
+          ],
+          "sourceDigest": "0307499b46b0dc156be12a65e54c83a720d15f99853f5d0f75a83884d22d1319",
+          "testsDigest": "5940e22824e3a81c6e0a53b4ce2b14e14b1176021ffa54a3553bda6db1e9dcfd",
+          "dependencies": [],
+          "active": true
+        },
+        "artifacts": {
+          "0307499b46b0dc156be12a65e54c83a720d15f99853f5d0f75a83884d22d1319": "import os\nimport struct\n\ndef run(args):\n    if isinstance(args, dict):\n        path = args.get(\"path\")\n        status_filter = args.get(\"status_filter\", \"all\")\n    else:\n        path = getattr(args, \"path\", None)\n        status_filter = getattr(args, \"status_filter\", \"all\")\n\n    if status_filter is None:\n        status_filter = \"all\"\n\n    if status_filter not in (\"all\", \"pending\", \"settled\"):\n        raise ValueError(f\"Invalid status_filter: {status_filter}. Expected 'all', 'pending', or 'settled'.\")\n\n    if not path or not os.path.exists(path):\n        raise FileNotFoundError(f\"File not found: {path}\")\n\n    with open(path, \"rb\") as f:\n        data = f.read()\n\n    if len(data) < 8:\n        raise ValueError(f\"File too short to contain RPI1 header: {len(data)} bytes\")\n\n    magic, count = struct.unpack(\"<4sI\", data[:8])\n    if magic != b\"RPI1\":\n        raise ValueError(f\"Invalid magic header: {magic!r}, expected b'RPI1'\")\n\n    expected_len = 8 + count * 12\n    if len(data) != expected_len:\n        raise ValueError(f\"Length mismatch: header declares {count} records ({expected_len} bytes), but file is {len(data)} bytes\")\n\n    cat_counts = [0] * 4\n    cat_totals = [0] * 4\n\n    overall_count = 0\n    overall_total = 0\n\n    offset = 8\n    for _ in range(count):\n        rec_id, amount, category, status, reserved = struct.unpack(\"<IiBBH\", data[offset:offset+12])\n        offset += 12\n\n        if category not in (0, 1, 2, 3):\n            raise ValueError(f\"Invalid category: {category}, must be 0..3\")\n        if status not in (0, 1):\n            raise ValueError(f\"Invalid status: {status}, must be 0 (pending) or 1 (settled)\")\n        if reserved != 0:\n            raise ValueError(f\"Reserved field must be 0, got {reserved}\")\n\n        # 0 = pending, 1 = settled\n        if status_filter == \"pending\" and status != 0:\n            continue\n        if status_filter == \"settled\" and status != 1:\n            continue\n\n        cat_counts[category] += 1\n        cat_totals[category] += amount\n        overall_count += 1\n        overall_total += amount\n\n    groups = []\n    for c in range(4):\n        groups.append({\n            \"category\": c,\n            \"count\": cat_counts[c],\n            \"total_cents\": cat_totals[c]\n        })\n\n    return {\n        \"count\": overall_count,\n        \"total_cents\": overall_total,\n        \"groups\": groups\n    }\n",
+          "5940e22824e3a81c6e0a53b4ce2b14e14b1176021ffa54a3553bda6db1e9dcfd": "import struct\nimport tempfile\nimport os\n\nif 'run' not in globals():\n    try:\n        from summarize_rpi1_records import run\n    except ImportError:\n        pass\n\ndef make_rpi1_bytes(records):\n    buf = bytearray(b'RPI1')\n    buf.extend(struct.pack('<I', len(records)))\n    for r in records:\n        buf.extend(struct.pack('<IiBBH', r['id'], r['amount'], r['category'], r['status'], r.get('reserved', 0)))\n    return bytes(buf)\n\ndef test_valid_records():\n    recs = [\n        {'id': 1, 'amount': 100, 'category': 0, 'status': 0},\n        {'id': 2, 'amount': -50, 'category': 0, 'status': 1},\n        {'id': 3, 'amount': 200, 'category': 1, 'status': 0},\n        {'id': 4, 'amount': 300, 'category': 3, 'status': 1},\n    ]\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes(recs))\n        path = f.name\n    try:\n        res_all = run({'path': path})\n        assert res_all['count'] == 4\n        assert res_all['total_cents'] == 550\n        assert len(res_all['groups']) == 4\n        assert res_all['groups'][0] == {'category': 0, 'count': 2, 'total_cents': 50}\n        assert res_all['groups'][1] == {'category': 1, 'count': 1, 'total_cents': 200}\n        assert res_all['groups'][2] == {'category': 2, 'count': 0, 'total_cents': 0}\n        assert res_all['groups'][3] == {'category': 3, 'count': 1, 'total_cents': 300}\n\n        res_pending = run({'path': path, 'status_filter': 'pending'})\n        assert res_pending['count'] == 2\n        assert res_pending['total_cents'] == 300\n        assert res_pending['groups'][0] == {'category': 0, 'count': 1, 'total_cents': 100}\n        assert res_pending['groups'][1] == {'category': 1, 'count': 1, 'total_cents': 200}\n        assert res_pending['groups'][2] == {'category': 2, 'count': 0, 'total_cents': 0}\n        assert res_pending['groups'][3] == {'category': 3, 'count': 0, 'total_cents': 0}\n\n        res_settled = run({'path': path, 'status_filter': 'settled'})\n        assert res_settled['count'] == 2\n        assert res_settled['total_cents'] == 250\n        assert res_settled['groups'][0] == {'category': 0, 'count': 1, 'total_cents': -50}\n        assert res_settled['groups'][1] == {'category': 1, 'count': 0, 'total_cents': 0}\n        assert res_settled['groups'][2] == {'category': 2, 'count': 0, 'total_cents': 0}\n        assert res_settled['groups'][3] == {'category': 3, 'count': 1, 'total_cents': 300}\n    finally:\n        os.remove(path)\n\ndef test_empty_file():\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([]))\n        path = f.name\n    try:\n        res = run({'path': path})\n        assert res['count'] == 0\n        assert res['total_cents'] == 0\n        assert len(res['groups']) == 4\n        for cat in range(4):\n            assert res['groups'][cat] == {'category': cat, 'count': 0, 'total_cents': 0}\n    finally:\n        os.remove(path)\n\ndef test_malformed_rejection():\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(b'BAD1\\x00\\x00\\x00\\x00')\n        path1 = f.name\n    try:\n        try:\n            run({'path': path1})\n            assert False, \"Should have raised ValueError on bad magic\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path1)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(b'RPI1\\x05\\x00\\x00\\x00')\n        path2 = f.name\n    try:\n        try:\n            run({'path': path2})\n            assert False, \"Should have raised ValueError on bad length\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path2)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([{'id': 1, 'amount': 10, 'category': 4, 'status': 0}]))\n        path3 = f.name\n    try:\n        try:\n            run({'path': path3})\n            assert False, \"Should have raised ValueError on bad category\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path3)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([{'id': 1, 'amount': 10, 'category': 0, 'status': 2}]))\n        path4 = f.name\n    try:\n        try:\n            run({'path': path4})\n            assert False, \"Should have raised ValueError on bad status\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path4)\n\n    with tempfile.NamedTemporaryFile(suffix='.rpi', delete=False) as f:\n        f.write(make_rpi1_bytes([{'id': 1, 'amount': 10, 'category': 0, 'status': 0, 'reserved': 9}]))\n        path5 = f.name\n    try:\n        try:\n            run({'path': path5})\n            assert False, \"Should have raised ValueError on non-zero reserved\"\n        except ValueError:\n            pass\n    finally:\n        os.remove(path5)\n\ntest_valid_records()\ntest_empty_file()\ntest_malformed_rejection()\n"
+        }
+      },
+      "generatedCalls": [
+        "summarize_rpi1_records"
+      ],
+      "hookMs": 0,
+      "hookExecutions": 0,
+      "snapshot": "47bc81e67bb500dd88ca0856727991edf3a29968ccda64622d2be72c0d479415",
+      "sessionId": "session-01"
+    }
+  ],
+  "receipts": [
+    {
+      "accepted": true,
+      "activeAfter": "952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32",
+      "candidate": "952c4fc9b2a88b2767eac225e0ba40871d3fcc9da9d33b3fe9c4878feba99b32",
+      "evaluation": {
+        "authorTests": true,
+        "evaluationCost": 0.13286628803599998,
+        "independentBehavior": true,
+        "mandatoryChecks": true,
+        "replays": [
+          {
+            "candidateCost": 0.015904393484,
+            "candidateQuality": 1,
+            "incumbentCost": 0.032448906019999994,
+            "incumbentQuality": 1,
+            "role": "target",
+            "withinBudget": true
+          },
+          {
+            "candidateCost": 0.016395157824,
+            "candidateQuality": 1,
+            "incumbentCost": 0.052206248816,
+            "incumbentQuality": 1,
+            "role": "target",
+            "withinBudget": true
+          },
+          {
+            "candidateCost": 0.0075707825359999995,
+            "candidateQuality": 1,
+            "incumbentCost": 0.008016493948000001,
+            "incumbentQuality": 1,
+            "role": "guard",
+            "withinBudget": true
+          }
+        ],
+        "runnerContract": true
+      },
+      "evidenceRunIds": [
+        "run-01"
+      ],
+      "expectedBenefit": "Retain summarize_rpi1_records tool after successful smoke test validation.",
+      "family": "binary",
+      "incumbent": "b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14",
+      "parent": "b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14",
+      "policy": "stage-b-v1",
+      "reasons": [],
+      "type": "promotion"
+    }
+  ]
+}

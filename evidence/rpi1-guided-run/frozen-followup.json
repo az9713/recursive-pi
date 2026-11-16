@@ -1,0 +1,223 @@
+{
+  "quality": 1,
+  "cost": 0.032414054684,
+  "modelCost": 0.030675149999999998,
+  "computeCost": 0.001738904683999999,
+  "elapsedMs": 43472.617099999974,
+  "finalBundle": {
+    "artifacts": {},
+    "manifest": {
+      "hooks": [],
+      "notes": [],
+      "tools": []
+    },
+    "version": 1
+  },
+  "results": [
+    {
+      "runId": "run-08",
+      "taskId": "dev/binary/302/2",
+      "harness": "b92caa5e1c7090c32b8675c902c089a6c0ad01a30792c207a09a58ff53d58d14",
+      "grade": {
+        "mandatoryPassed": true,
+        "score": 1,
+        "passed": [
+          "delivered",
+          "record count",
+          "overall total",
+          "category order",
+          "category counts",
+          "category totals"
+        ],
+        "failed": []
+      },
+      "completed": true,
+      "elapsedMs": 43443.192700000014,
+      "cost": 0.032412877708,
+      "usage": [
+        {
+          "input": 747,
+          "output": 45,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 31,
+          "totalTokens": 792,
+          "cost": {
+            "input": 0.00056025,
+            "output": 0.00016875,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0.000729,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 837,
+          "output": 26,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 8,
+          "totalTokens": 863,
+          "cost": {
+            "input": 0.00062775,
+            "output": 0.0000975,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0.0007252500000000001,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 990,
+          "output": 713,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 250,
+          "totalTokens": 1703,
+          "cost": {
+            "input": 0.0007425,
+            "output": 0.00267375,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0.00341625,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 2004,
+          "output": 354,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 320,
+          "totalTokens": 2358,
+          "cost": {
+            "input": 0.001503,
+            "output": 0.0013275000000000001,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0.0028305,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 2512,
+          "output": 171,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 19,
+          "totalTokens": 2683,
+          "cost": {
+            "input": 0.001884,
+            "output": 0.00064125,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0.00252525,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 2486,
+          "output": 918,
+          "cacheRead": 723,
+          "cacheWrite": 0,
+          "reasoning": 902,
+          "totalTokens": 4127,
+          "cost": {
+            "input": 0.0018645,
+            "output": 0.0034425000000000002,
+            "cacheRead": 0.000054225,
+            "cacheWrite": 0,
+            "total": 0.005361225,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 2350,
+          "output": 39,
+          "cacheRead": 2115,
+          "cacheWrite": 0,
+          "reasoning": 22,
+          "totalTokens": 4504,
+          "cost": {
+            "input": 0.0017625,
+            "output": 0.00014625,
+            "cacheRead": 0.000158625,
+            "cacheWrite": 0,
+            "total": 0.0020673749999999998,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 2904,
+          "output": 578,
+          "cacheRead": 2260,
+          "cacheWrite": 0,
+          "reasoning": 215,
+          "totalTokens": 5742,
+          "cost": {
+            "input": 0.0021780000000000002,
+            "output": 0.0021675,
+            "cacheRead": 0.0001695,
+            "cacheWrite": 0,
+            "total": 0.004515000000000001,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 2831,
+          "output": 33,
+          "cacheRead": 3026,
+          "cacheWrite": 0,
+          "reasoning": 15,
+          "totalTokens": 5890,
+          "cost": {
+            "input": 0.00212325,
+            "output": 0.00012375,
+            "cacheRead": 0.00022695,
+            "cacheWrite": 0,
+            "total": 0.0024739500000000004,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 2402,
+          "output": 389,
+          "cacheRead": 3671,
+          "cacheWrite": 0,
+          "reasoning": 379,
+          "totalTokens": 6462,
+          "cost": {
+            "input": 0.0018015000000000001,
+            "output": 0.00145875,
+            "cacheRead": 0.000275325,
+            "cacheWrite": 0,
+            "total": 0.003535575,
+            "totalFromProvider": false
+          }
+        },
+        {
+          "input": 2684,
+          "output": 50,
+          "cacheRead": 3937,
+          "cacheWrite": 0,
+          "reasoning": 15,
+          "totalTokens": 6671,
+          "cost": {
+            "input": 0.002013,
+            "output": 0.0001875,
+            "cacheRead": 0.000295275,
+            "cacheWrite": 0,
+            "total": 0.0024957750000000004,
+            "totalFromProvider": false
+          }
+        }
+      ],
+      "generatedCalls": [],
+      "hookMs": 0,
+      "hookExecutions": 0,
+      "snapshot": "ffa2266a5762934a38807bbd14b5d0dd7addd9d2e78dc18b54aa71de19b66446",
+      "sessionId": "session-08"
+    }
+  ],
+  "receipts": []
+}
